@@ -6,28 +6,40 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  ReferenceLine,
   Legend,
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { dayLabelStyleFor, formatDayLabel, formatFullDay } from "@/lib/reportDates";
 import type { CalorieTrendPoint } from "@/types";
 
 interface Props {
   data: CalorieTrendPoint[];
-  /** Explicitly `| undefined` so callers may pass an unresolved goal through. */
-  calorieTarget?: number | undefined;
 }
 
-export default function CalorieTrendChart({ data, calorieTarget }: Props) {
-  const formatted = data.map((d) => ({
-    ...d,
-    day: new Date(d.date).toLocaleDateString("en-US", { weekday: "short", day: "numeric" }),
+export default function CalorieTrendChart({ data }: Props) {
+  const style = dayLabelStyleFor(data.length);
+  const formatted = data.map((point) => ({
+    ...point,
+    day: formatDayLabel(point.date, style),
   }));
+
+  /*
+    The target is drawn from each point's own `calorieTarget`, not from a single
+    flat line at the currently active goal. The API resolves the goal that was
+    in force on each specific day, so a goal that changed part-way through the
+    range steps at the right place — a flat line would compare the first half of
+    the range against a target that did not exist yet.
+
+    A day no goal covered carries `null`, and recharts leaves a gap there rather
+    than joining across it, which is the honest rendering: there was no target,
+    not a target of zero.
+  */
+  const hasAnyTarget = data.some((point) => point.calorieTarget !== null);
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Weekly Calorie Trend</CardTitle>
+        <CardTitle className="text-base">Calorie trend</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="h-56 sm:h-72">
@@ -39,6 +51,7 @@ export default function CalorieTrendChart({ data, calorieTarget }: Props) {
                 tick={{ fontSize: 10 }}
                 stroke="hsl(var(--muted-foreground))"
                 interval="preserveStartEnd"
+                minTickGap={16}
               />
               <YAxis tick={{ fontSize: 10 }} stroke="hsl(var(--muted-foreground))" width={40} />
               <Tooltip
@@ -48,23 +61,37 @@ export default function CalorieTrendChart({ data, calorieTarget }: Props) {
                   borderRadius: "8px",
                   fontSize: "12px",
                 }}
+                labelFormatter={(_label, payload) => {
+                  const point = payload?.[0]?.payload as CalorieTrendPoint | undefined;
+                  return point === undefined ? "" : formatFullDay(point.date);
+                }}
+                formatter={(value, name) => [
+                  `${Math.round(typeof value === "number" ? value : 0)} kcal`,
+                  name,
+                ]}
               />
               <Legend />
-              {calorieTarget && calorieTarget > 0 && (
-                <ReferenceLine
-                  y={calorieTarget}
-                  stroke="hsl(var(--destructive))"
-                  strokeDasharray="4 4"
-                />
-              )}
               <Line
                 type="monotone"
                 dataKey="calories"
                 name="Calories"
                 stroke="hsl(var(--primary))"
                 strokeWidth={2}
-                dot={{ r: 4 }}
+                dot={{ r: 3 }}
+                activeDot={{ r: 5 }}
               />
+              {hasAnyTarget && (
+                <Line
+                  type="stepAfter"
+                  dataKey="calorieTarget"
+                  name="Target"
+                  stroke="hsl(var(--muted-foreground))"
+                  strokeWidth={2}
+                  strokeDasharray="4 4"
+                  dot={false}
+                  connectNulls={false}
+                />
+              )}
             </LineChart>
           </ResponsiveContainer>
         </div>

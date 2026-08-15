@@ -29,6 +29,23 @@ const REFERENCE_INTAKE: Partial<Record<MicronutrientKey, number>> = {
 
 const UPPER_LIMITS = new Set<MicronutrientKey>(["sodium_mg", "sugar_g", "cholesterol_mg"]);
 
+/**
+ * The bar is clamped because a progress bar cannot render past its own width —
+ * but the *number* is not. Sodium at 300% of its limit is the single most
+ * important thing this table can tell you, and clamping the figure too would
+ * have made it indistinguishable from sitting exactly on the limit.
+ */
+function barColour(percent: number, isLimit: boolean): string {
+  if (isLimit) {
+    if (percent > 100) return "bg-red-500";
+    if (percent >= 85) return "bg-amber-500";
+    return "bg-emerald-500";
+  }
+  if (percent >= 80) return "bg-emerald-500";
+  if (percent >= 50) return "bg-amber-500";
+  return "bg-red-400";
+}
+
 export default function MicronutrientTable({ data }: Props) {
   const logged = data.filter((row) => row.total > 0);
 
@@ -36,6 +53,9 @@ export default function MicronutrientTable({ data }: Props) {
     <Card>
       <CardHeader>
         <CardTitle className="text-base">Micronutrients</CardTitle>
+        <p className="text-sm text-muted-foreground">
+          Daily average across the selected range, against adult reference intakes.
+        </p>
       </CardHeader>
       <CardContent>
         {logged.length === 0 ? (
@@ -47,34 +67,41 @@ export default function MicronutrientTable({ data }: Props) {
             {logged.map((row) => {
               const reference = REFERENCE_INTAKE[row.key];
               const isLimit = UPPER_LIMITS.has(row.key);
-              const percent =
-                reference === undefined ? 0 : Math.min((row.dailyAverage / reference) * 100, 100);
+              const percent = reference === undefined ? null : (row.dailyAverage / reference) * 100;
+              const overLimit = isLimit && percent !== null && percent > 100;
 
               return (
                 <div key={row.key} className="space-y-1">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="font-medium">{row.label}</span>
+                  <div className="flex items-center justify-between gap-2 text-sm">
+                    <span className="font-medium">
+                      {row.label}
+                      {isLimit && (
+                        <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                          limit
+                        </span>
+                      )}
+                    </span>
                     <span className="text-muted-foreground tabular-nums">
                       {row.dailyAverage.toFixed(1)}
                       {reference === undefined ? "" : ` / ${reference}`} {row.unit}
                       <span className="ml-1 text-xs">/day</span>
+                      {percent !== null && (
+                        <span
+                          className={overLimit ? "ml-2 font-semibold text-red-500" : "ml-2 text-xs"}
+                        >
+                          {Math.round(percent)}%
+                        </span>
+                      )}
                     </span>
                   </div>
-                  {reference !== undefined && (
+                  {percent !== null && (
                     <Progress
-                      value={percent}
+                      value={Math.min(percent, 100)}
                       className="h-2"
-                      indicatorClassName={
-                        isLimit
-                          ? percent >= 100
-                            ? "bg-red-400"
-                            : "bg-emerald-500"
-                          : percent >= 80
-                            ? "bg-emerald-500"
-                            : percent >= 50
-                              ? "bg-amber-500"
-                              : "bg-red-400"
-                      }
+                      indicatorClassName={barColour(percent, isLimit)}
+                      aria-label={`${row.label}: ${Math.round(percent)} percent of the ${
+                        isLimit ? "daily limit" : "reference intake"
+                      }`}
                     />
                   )}
                 </div>

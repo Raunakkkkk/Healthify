@@ -7,20 +7,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { format, subDays } from "date-fns";
 import { useSearchParams } from "react-router-dom";
 import CalorieTrendChart from "@/components/reports/CalorieTrendChart";
 import MacroBreakdownChart from "@/components/reports/MacroBreakdownChart";
 import MicronutrientTable from "@/components/reports/MicronutrientTable";
 import GoalComparison from "@/components/reports/GoalComparison";
+import GoalProgressByDay from "@/components/reports/GoalProgressByDay";
 import {
   useCalorieTrend,
   useGoalComparison,
   useMacroBreakdown,
   useMicronutrients,
 } from "@/features/useReports";
-import { useActiveGoal } from "@/features/useGoals";
 import { describeError } from "@/lib/errors";
+import { isoDaysAgo, todayLocalIso } from "@/lib/reportDates";
 
 const RANGE_OPTIONS = [
   { value: "7", label: "Last 7 days" },
@@ -29,15 +29,22 @@ const RANGE_OPTIONS = [
   { value: "90", label: "Last 90 days" },
 ];
 
+const ALLOWED_RANGES = new Set(RANGE_OPTIONS.map((option) => Number(option.value)));
+const DEFAULT_RANGE = 7;
+
 /**
  * Fewer than two days of data cannot show a trend. Rendering a one-point line
- * chart implies a flat trajectory that the data does not support, so the charts
- * say so instead.
+ * chart implies a flat trajectory that the data does not support, so the chart
+ * says so instead.
+ *
+ * This gate applies to the line chart alone. A bar chart of a single day is a
+ * perfectly honest bar chart — it claims nothing about direction — so the macro
+ * breakdown is not hidden behind it.
  */
 function InsufficientData({ days }: { days: number }) {
   return (
     <div className="rounded-lg border border-dashed p-10 text-center">
-      <p className="text-sm font-medium">Not enough data to chart yet</p>
+      <p className="text-sm font-medium">Not enough data to chart a trend</p>
       <p className="mt-1 text-sm text-muted-foreground">
         {days === 0
           ? "Log some meals and your trends will appear here."
@@ -49,16 +56,21 @@ function InsufficientData({ days }: { days: number }) {
 
 export default function ReportsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const rangeDays = Number(searchParams.get("days")) || 7;
 
-  const to = format(new Date(), "yyyy-MM-dd");
-  const from = format(subDays(new Date(), rangeDays - 1), "yyyy-MM-dd");
+  // Validated against the offered options rather than trusted: `?days=99999`
+  // in the URL would otherwise ask the API for a range that costs real work.
+  const requested = Number(searchParams.get("days"));
+  const rangeDays = ALLOWED_RANGES.has(requested) ? requested : DEFAULT_RANGE;
+
+  // Read off the local calendar. `toISOString().slice(0, 10)` would ask for the
+  // UTC day, which after 18:30 in Kolkata is already tomorrow.
+  const to = todayLocalIso();
+  const from = isoDaysAgo(rangeDays - 1);
 
   const trend = useCalorieTrend(from, to);
   const macros = useMacroBreakdown(from, to);
   const micros = useMicronutrients(from, to);
   const comparison = useGoalComparison(from, to);
-  const activeGoal = useActiveGoal();
 
   const isPending = trend.isPending || macros.isPending || micros.isPending || comparison.isPending;
   const error = trend.error ?? macros.error ?? micros.error ?? comparison.error;
@@ -131,25 +143,18 @@ export default function ReportsPage() {
           </div>
 
           <TabsContent value="overview" className="mt-4">
-            {hasTrend ? (
-              <div className="grid gap-6 md:grid-cols-2">
-                <CalorieTrendChart
-                  data={trend.data ?? []}
-                  calorieTarget={activeGoal.data?.dailyCalories}
-                />
-                <GoalComparison data={comparison.data} />
-              </div>
-            ) : (
-              <InsufficientData days={daysWithData} />
-            )}
+            <div className="grid gap-6 md:grid-cols-2">
+              {hasTrend ? (
+                <CalorieTrendChart data={trend.data ?? []} />
+              ) : (
+                <InsufficientData days={daysWithData} />
+              )}
+              <GoalComparison data={comparison.data} />
+            </div>
           </TabsContent>
 
           <TabsContent value="macros" className="mt-4">
-            {hasTrend ? (
-              <MacroBreakdownChart data={macros.data ?? []} />
-            ) : (
-              <InsufficientData days={daysWithData} />
-            )}
+            <MacroBreakdownChart data={macros.data ?? []} />
           </TabsContent>
 
           <TabsContent value="micros" className="mt-4">
@@ -157,7 +162,7 @@ export default function ReportsPage() {
           </TabsContent>
 
           <TabsContent value="goals" className="mt-4">
-            <GoalComparison data={comparison.data} />
+            <GoalProgressByDay data={comparison.data} />
           </TabsContent>
         </Tabs>
       )}

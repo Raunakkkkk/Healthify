@@ -7,8 +7,8 @@ nutrition label using AI, and do all of it through a conversational assistant.
 > **Status: migration in progress.** This codebase is being moved from MongoDB
 > to Postgres and from local Ollama models to Google Gemini, phase by phase, as
 > laid out in [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
-> Phase 0 (foundation) is complete. See [Current state](#current-state) for
-> exactly what runs today.
+> Everything except the two AI features runs today. See
+> [Current state](#current-state) for exactly what does and does not.
 
 ---
 
@@ -163,6 +163,7 @@ Run from the repo root.
 | `npm run dev:server` / `npm run dev:client` | Just one of them |
 | `npm run build` | Production build of both |
 | `npm test` | Unit tests in every workspace — no database needed |
+| `npm run test:tz` | The client suite again, under a timezone west of UTC |
 | `npm run test:integration` | Integration tests against a real Postgres |
 | `npm run lint` | ESLint across all three workspaces |
 | `npm run typecheck` | TypeScript across all three workspaces |
@@ -229,10 +230,49 @@ from one that does not exist.
 
 ---
 
+## Dates
+
+A calorie tracker is a program about calendar days, and a calendar day is not a
+span of time — it is a span of time *plus a timezone*. Nearly every date bug
+found in this codebase came from losing the second half.
+
+**The API buckets days in an explicit zone.** Every report takes a `tz`
+parameter; the browser sends its own resolved zone, and Postgres groups with
+`(consumed_at AT TIME ZONE $tz)::date`. Grouping in UTC files a 23:30 dinner in
+Kolkata into the following day. When `tz` is omitted the server falls back to
+`APP_TIMEZONE` — never to UTC, which is the failure being avoided.
+
+**Days travel as bare `YYYY-MM-DD` strings**, with no time and no offset,
+because that is what a calendar day is.
+
+**The client converts them back to nothing.** This is the part that is easy to
+get wrong twice:
+
+```js
+new Date("2026-08-15").toLocaleDateString()   // "Aug 14" in New York
+```
+
+`Date` parses a date-only string as **UTC midnight**, then `toLocaleDateString`
+renders that instant in the local zone — so anywhere west of UTC the label lands
+on the previous day. The server's careful bucketing is undone at the last step,
+and the chart shows Friday's calories over a label reading Thursday.
+[`client/src/lib/reportDates.ts`](client/src/lib/reportDates.ts) reads the three
+fields of the string into the three fields of a local `Date` and performs no
+conversion at all.
+
+**The suite runs in two timezones.** The development zone here is
+`Asia/Kolkata`, which is *east* of UTC — and this class of bug is invisible from
+the east. `npm run test:tz` re-runs the client suite under `America/New_York`,
+and it refuses to start if the zone did not actually apply, so it cannot
+silently become a duplicate of the first run.
+
+---
+
 ## Testing
 
 ```bash
 npm test                  # unit — fast, no database required
+npm run test:tz           # the client suite again, west of UTC
 npm run test:integration  # needs docker compose up -d db && npm run db:migrate
 ```
 
@@ -267,7 +307,7 @@ test cannot pass because some unrelated error was thrown.
 
 ## Current state
 
-Phases 0, 1 and 2 of [the plan](docs/IMPLEMENTATION_PLAN.md) are complete.
+Phases 0 through 4 of [the plan](docs/IMPLEMENTATION_PLAN.md) are complete.
 
 **Working now**
 - npm workspaces, strict TypeScript, one ESLint and Prettier config for the repo
@@ -282,9 +322,14 @@ Phases 0, 1 and 2 of [the plan](docs/IMPLEMENTATION_PLAN.md) are complete.
 - **The whole API on Postgres** — meals, goals, auth and reports, through
   repositories → services → thin routes. MongoDB and Mongoose are gone.
 - **Timezone-correct reports**, bucketed with `AT TIME ZONE` and gap-filled by
-  `generate_series`
+  `generate_series` — and correct *through to the axis labels*, which is a
+  separate problem with the same root cause (see [Dates](#dates))
+- **All four required visualisations** — calorie trend with the target that
+  applied on each day, macro breakdown, micronutrient summary, and goal vs
+  actual both averaged and day by day
 - **The web client on TanStack Query**, sharing the API's own Zod schemas
-- 123 tests passing: 61 unit (12 shared, 40 server, 9 client) and 62 integration
+- 169 tests passing: 76 unit (12 shared, 40 server, 24 client) and 93
+  integration. The client suite runs a second time under a timezone west of UTC
 
 **Not yet migrated**
 - AI extraction and chat return `AI_UNAVAILABLE` (503). They ran on locally

@@ -551,8 +551,8 @@ Backend → Render or Railway, `DATABASE_URL` → Supabase, migrations on releas
 - [x] **Phase 0** — Restructure & foundation *(complete — verified end to end against Docker Postgres; 37 tests, full gate green)*
 - [x] **Phase 1** — Postgres schema & migrations *(complete — 30 integration tests against a real Postgres)*
 - [x] **Phase 2** — Postgres cutover: data layer, entries, goals, auth, reports *(complete)*
-- [ ] **Phase 3** — Goals API
-- [ ] **Phase 4** — Reports, rewritten
+- [x] **Phase 3** — Goals API *(absorbed into Phase 2 — the cutover had to be atomic, and it carried the goal and auth hardening with it; see §13.1)*
+- [x] **Phase 4** — Reports, rewritten *(complete — 31 report integration tests, and the client half of the timezone bug fixed; see §13.1)*
 - [ ] **Phase 5** — AI image extraction on Gemini
 - [ ] **Phase 6** — Chat assistant on Gemini
 - [ ] **Phase 7** — Frontend quality pass
@@ -568,9 +568,9 @@ Backend → Render or Railway, `DATABASE_URL` → Supabase, migrations on releas
 
 | Defect (§3) | Fixed in |
 |---|---|
-| 3.1 UTC day bucketing | Phase 4 |
-| 3.2 hardcoded 7-day average | Phase 4 |
-| 3.3 goal not resolved per day | Phases 3 & 4 |
+| 3.1 UTC day bucketing | Phase 2 (SQL) + Phase 4 (the same fault in the chart labels) |
+| 3.2 hardcoded 7-day average | Phase 2, regression-tested in Phase 4 |
+| 3.3 goal not resolved per day | Phase 2 (SQL) + Phase 4 (the flat target line) |
 | 3.4 mass assignment | Phase 2 |
 | 3.5 `filter: any` | Phase 2 |
 | 3.6 unguarded `parseInt` | Phase 2 |
@@ -583,3 +583,48 @@ Backend → Render or Railway, `DATABASE_URL` → Supabase, migrations on releas
 | 3.13 no `.env.example` | Phase 0 |
 | 3.14 Ollama setup burden | Phase 5 |
 | 3.15 inconsistent naming | Phase 0 |
+
+### 13.1 What actually happened in Phases 3 and 4
+
+Recorded because the plan and the work diverged, and the divergence is worth
+being explicit about rather than quietly ticking boxes.
+
+**Phase 3 was absorbed by Phase 2.** The cutover to Postgres had to be atomic —
+`reportService` reads entries *and* goals together, so splitting it would have
+left the reports screen broken at a phase boundary, which the plan's own
+"runnable at every boundary" rule forbids. Everything Phase 3 listed shipped in
+Phase 2: date-range goal resolution as one shared helper, `GOAL_OVERLAP`
+detection (pushed into the database as an `EXCLUDE` constraint, so no code path
+can produce an ambiguous day), paginated `GET /goals`, `GET /goals/active?date`,
+bcrypt cost 12, configurable JWT expiry, a rate-limited login, and
+`passwordHash` absent from every response. Phase 3 is marked done because its
+acceptance criteria are met, not because it was skipped.
+
+**Phase 4's backend was also already correct** — the report queries were written
+against `AT TIME ZONE` with `generate_series` gap-filling during the cutover
+rather than ported and then rewritten. What Phase 4 actually delivered was the
+half nobody had looked at yet:
+
+1. **The timezone bug had a second home in the client.** The server buckets days
+   in the user's zone and returns them as bare `YYYY-MM-DD`. Every chart then
+   called `new Date(d.date).toLocaleDateString(...)`, which parses a date-only
+   string as **UTC midnight** and renders it in the browser's zone — so in any
+   zone west of UTC every axis label sat one day earlier than the bar it
+   belonged to. Defect 3.1, reintroduced two layers above the fix. Now handled
+   by `client/src/lib/reportDates.ts`, which converts nothing.
+
+2. **The calorie target was drawn as a flat line at the *currently active*
+   goal**, while the API already returns the target that applied on each
+   specific day. A range spanning a goal change was charted against a target
+   that did not exist for part of it — defect 3.3 surviving in the chart layer.
+   The target is now a stepped series read from the data.
+
+3. **`GoalComparison.daily` was fetched and never rendered.** The per-day
+   actual-vs-target series — one of the four required visualisations — was
+   discarded, and the Goals tab showed a duplicate of the Overview card.
+
+4. **The report endpoints had no tests at all.** 31 were added, every assertion
+   a hand-computed expected value.
+
+**Consequence for the remaining phases:** Phase 8 ("test suite & quality sweep")
+loses its report-testing scope, and Phase 7's chart work is partly done.

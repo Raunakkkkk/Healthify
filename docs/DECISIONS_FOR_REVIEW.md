@@ -51,7 +51,7 @@ Confirm no deployed client depends on the old path.
 
 ---
 
-## 🟡 4. Phase 2/3 boundary — the Postgres cutover must be atomic
+## 🟢 4. Phase 2/3 boundary — the Postgres cutover must be atomic
 
 Discovered while sequencing Phase 0. The plan had Phase 2 migrate food entries
 and Phase 3 migrate goals, but `reportService` reads entries *and* goals
@@ -60,11 +60,14 @@ broken in between, which violates the plan's own "runnable at every phase
 boundary" rule.
 
 **Decided:** Phase 2 moves *all* data access to Postgres in one step (entries,
-goals, auth, chat history) with a behaviour-preserving port of the report
-queries. Phase 3 then hardens goals and auth, and Phase 4 rewrites the reports
-for correctness. Same total work, no broken window.
+goals, auth, chat history). Same total work, no broken window.
 
-The plan has not been rewritten for this yet — it happens at the start of Phase 2.
+**Outcome:** the cutover carried Phase 3 with it entirely, and the report
+queries were written correctly rather than ported and later rewritten — so
+Phase 4's *backend* was done too. Both phases are now marked complete on that
+basis, and §13.1 of the plan records exactly what shipped where. Phase 4's own
+work turned out to be the client half of the same timezone bug, which nobody had
+looked at: see item 12 below.
 
 ---
 
@@ -168,6 +171,50 @@ the client going forward. The old axios instance in `client/src/lib/api.ts`
 stays until the Zustand stores that use it are migrated in Phases 2–6, then both
 it and axios are deleted. Two HTTP clients coexisting is deliberate and
 temporary.
+
+---
+
+## 🟢 12. The timezone bug had a second copy in the browser
+
+Worth reading even though nothing needs deciding, because it is the most
+instructive thing found so far.
+
+Defect 3.1 was "reports group days in UTC". That was fixed in SQL during
+Phase 2 and verified across three timezones. It was still wrong on screen,
+because every chart did this:
+
+```js
+new Date("2026-08-15").toLocaleDateString(...)   // "Aug 14" in New York
+```
+
+`Date` parses a **date-only** ISO string as UTC midnight, and
+`toLocaleDateString` then renders that instant in the browser's zone. West of
+UTC it lands on the previous day, so each axis label sat one day off the bar it
+belonged to. The server was right and the screen was wrong.
+
+The lesson is that fixing a bug in the layer where it was found is not the same
+as fixing it. `client/src/lib/reportDates.ts` now owns every conversion, and
+`npm run test:tz` re-runs the client suite under `America/New_York` — because
+the development zone is `Asia/Kolkata`, which is east of UTC, where this bug is
+invisible.
+
+---
+
+## 🟡 13. The Reports tabs were rearranged
+
+Overview now pairs the calorie trend with the goal-vs-actual averages, and the
+Goals tab shows a new per-day table instead of a second copy of the same chart.
+The `daily` array was already being fetched and thrown away.
+
+Two smaller judgement calls came with it, both reversible:
+
+- The **macro bar chart is no longer hidden** behind the "needs two days of
+  data" gate. A bar chart of one day claims nothing about a trajectory, so
+  there was nothing dishonest to guard against — only a line chart needs that.
+- The **calorie target is drawn per day**, stepping when a goal changes, instead
+  of as a flat line at today's goal. Against the seeded data a range crossing
+  2026-08-02 now shows 2200 then 2400; it previously showed 2400 throughout,
+  including for days when the target was really 2200.
 
 ---
 

@@ -24,11 +24,12 @@
     "format:check": "prettier --check .",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
+    "test:tz": "npm run test:tz --workspace client",
     "test:integration": "npm run test:integration --workspace server",
     "db:generate": "npm run db:generate --workspace server",
     "db:migrate": "npm run db:migrate --workspace server",
     "db:seed": "npm run db:seed --workspace server",
-    "check": "npm run lint && npm run format:check && npm run typecheck && npm run test"
+    "check": "npm run lint && npm run format:check && npm run typecheck && npm run test && npm run test:tz"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",

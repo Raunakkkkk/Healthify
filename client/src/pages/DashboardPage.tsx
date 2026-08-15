@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Plus, Sparkles, Target, TrendingUp } from "lucide-react";
 import { useNavigate } from "react-router-dom";
-import { format, subDays } from "date-fns";
+import { format } from "date-fns";
 import { MEAL_TYPE_LABELS } from "@healthify/shared";
 import CalorieRing from "@/components/dashboard/CalorieRing";
 import MacroRings from "@/components/dashboard/MacroRings";
@@ -13,6 +13,7 @@ import FoodEntryForm from "@/components/meals/FoodEntryForm";
 import { useAuthStore } from "@/store/authStore";
 import { useCalorieTrend, useDailySummary } from "@/features/useReports";
 import { describeError } from "@/lib/errors";
+import { isoDaysAgo, todayLocalIso } from "@/lib/reportDates";
 
 export default function DashboardPage() {
   const user = useAuthStore((s) => s.user);
@@ -24,8 +25,8 @@ export default function DashboardPage() {
   // trip and the numbers cannot disagree with each other.
   const summary = useDailySummary();
 
-  const to = format(new Date(), "yyyy-MM-dd");
-  const from = format(subDays(new Date(), 6), "yyyy-MM-dd");
+  const to = todayLocalIso();
+  const from = isoDaysAgo(6);
   const trend = useCalorieTrend(from, to);
 
   const firstName = user?.name.split(" ")[0] ?? "";

@@ -7,6 +7,7 @@ import {
   ResponsiveContainer,
   ReferenceLine,
 } from "recharts";
+import { formatDayLabel, formatFullDay } from "@/lib/reportDates";
 import type { CalorieTrendPoint } from "@/types";
 
 interface Props {
@@ -16,9 +17,9 @@ interface Props {
 }
 
 export default function WeeklySparkline({ data, calorieTarget }: Props) {
-  const formatted = data.map((d) => ({
-    ...d,
-    day: new Date(d.date).toLocaleDateString("en-US", { weekday: "short" }),
+  const formatted = data.map((point) => ({
+    ...point,
+    day: formatDayLabel(point.date, "weekday"),
   }));
 
   return (
@@ -34,7 +35,14 @@ export default function WeeklySparkline({ data, calorieTarget }: Props) {
               borderRadius: "8px",
               fontSize: "12px",
             }}
-            formatter={(value) => [`${typeof value === "number" ? value : 0} kcal`, "Calories"]}
+            labelFormatter={(_label, payload) => {
+              const point = payload?.[0]?.payload as CalorieTrendPoint | undefined;
+              return point === undefined ? "" : formatFullDay(point.date);
+            }}
+            formatter={(value) => [
+              `${Math.round(typeof value === "number" ? value : 0)} kcal`,
+              "Calories",
+            ]}
           />
           {calorieTarget && calorieTarget > 0 && (
             <ReferenceLine
