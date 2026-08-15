@@ -14,7 +14,7 @@ export const MAX_PAGE_SIZE = 100;
  */
 export const paginationQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
-  page_size: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(DEFAULT_PAGE_SIZE),
+  pageSize: z.coerce.number().int().min(1).max(MAX_PAGE_SIZE).default(DEFAULT_PAGE_SIZE),
 });
 
 export type PaginationQuery = z.infer<typeof paginationQuerySchema>;
@@ -23,23 +23,23 @@ export type PaginationQuery = z.infer<typeof paginationQuerySchema>;
 export interface Page<T> {
   items: T[];
   page: number;
-  page_size: number;
+  pageSize: number;
   total: number;
-  total_pages: number;
+  totalPages: number;
 }
 
 export function buildPage<T>(items: T[], total: number, query: PaginationQuery): Page<T> {
   return {
     items,
     page: query.page,
-    page_size: query.page_size,
+    pageSize: query.pageSize,
     total,
     // A zero-row result is one empty page, not zero pages — otherwise a client
-    // paging through results sees `page 1 of 0` and has to special-case it.
-    total_pages: total === 0 ? 1 : Math.ceil(total / query.page_size),
+    // paging through results sees "page 1 of 0" and has to special-case it.
+    totalPages: total === 0 ? 1 : Math.ceil(total / query.pageSize),
   };
 }
 
 export function pageOffset(query: PaginationQuery): number {
-  return (query.page - 1) * query.page_size;
+  return (query.page - 1) * query.pageSize;
 }

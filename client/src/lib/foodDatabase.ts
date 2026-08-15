@@ -1,3 +1,5 @@
+import { isMicronutrientKey, type Micronutrients } from "@healthify/shared";
+
 export interface FoodItem {
   name: string;
   calories: number;
@@ -9,6 +11,55 @@ export interface FoodItem {
   category:
     "grain" | "protein" | "dairy" | "fruit" | "vegetable" | "snack" | "beverage" | "meal" | "other";
   micronutrients?: Record<string, number>;
+}
+
+/**
+ * This table predates the canonical micronutrient catalog and uses unit-less
+ * names like `iron` and `vitaminA`. The API rejects those outright, which is
+ * the point of the catalog — `iron` and `iron_mg` summing separately is how the
+ * micronutrient report became meaningless in the first place.
+ *
+ * Rather than rewrite 84 entries by hand, the legacy names are translated here.
+ * The units below match what the table's values were already recorded in.
+ */
+const LEGACY_MICRONUTRIENT_NAMES: Record<string, string> = {
+  vitaminA: "vitamin_a_mcg",
+  vitaminC: "vitamin_c_mg",
+  vitaminD: "vitamin_d_mcg",
+  calcium: "calcium_mg",
+  iron: "iron_mg",
+  potassium: "potassium_mg",
+  sodium: "sodium_mg",
+  magnesium: "magnesium_mg",
+  zinc: "zinc_mg",
+  fiber: "fiber_g",
+  sugar: "sugar_g",
+  cholesterol: "cholesterol_mg",
+};
+
+/**
+ * Converts a table entry's micronutrients to catalog keys.
+ *
+ * `phosphorus`, `vitaminK` and `lycopene` have no catalog equivalent and are
+ * dropped. That is deliberate: silently sending them would fail validation, and
+ * inventing catalog entries to accommodate one seed table would make the
+ * canonical list a dumping ground. Adding them is a one-line change to
+ * `shared/src/micronutrients.ts` if they turn out to matter.
+ */
+export function toCanonicalMicronutrients(
+  source: Record<string, number> | undefined,
+): Micronutrients {
+  if (source === undefined) return {};
+
+  const result: Record<string, number> = {};
+  for (const [name, value] of Object.entries(source)) {
+    const key = LEGACY_MICRONUTRIENT_NAMES[name] ?? name;
+    if (isMicronutrientKey(key) && Number.isFinite(value) && value >= 0) {
+      result[key] = value;
+    }
+  }
+
+  return result as Micronutrients;
 }
 
 export const FOOD_DATABASE: FoodItem[] = [

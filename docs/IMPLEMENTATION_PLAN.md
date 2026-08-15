@@ -550,7 +550,7 @@ Backend → Render or Railway, `DATABASE_URL` → Supabase, migrations on releas
 
 - [x] **Phase 0** — Restructure & foundation *(complete — verified end to end against Docker Postgres; 37 tests, full gate green)*
 - [x] **Phase 1** — Postgres schema & migrations *(complete — 30 integration tests against a real Postgres)*
-- [ ] **Phase 2** — Data access, entries API, hardening
+- [x] **Phase 2** — Postgres cutover: data layer, entries, goals, auth, reports *(complete)*
 - [ ] **Phase 3** — Goals API
 - [ ] **Phase 4** — Reports, rewritten
 - [ ] **Phase 5** — AI image extraction on Gemini

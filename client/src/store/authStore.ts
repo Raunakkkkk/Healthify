@@ -1,81 +1,81 @@
 import { create } from "zustand";
-import api from "@/lib/api";
-import type { User, AuthResponse } from "@/types";
+import type { UserDto } from "@healthify/shared";
+import { authApi } from "@/api/auth";
+import { getAuthToken, setAuthToken } from "@/lib/api-client";
 
+const USER_STORAGE_KEY = "healthify.auth.user";
+
+/**
+ * Authentication stays in Zustand deliberately.
+ *
+ * The entry, goal and chat stores were replaced by TanStack Query because they
+ * were caching *server* state by hand. Who is signed in is genuinely client
+ * state — it drives routing and is read synchronously during render — so a
+ * store is the right tool here rather than a query.
+ *
+ * The token itself lives in `api-client`, which is the only module that knows
+ * how to attach it to a request.
+ */
 interface AuthState {
-  user: User | null;
-  token: string | null;
-  loading: boolean;
-  error: string | null;
-  login: (email: string, password: string) => Promise<void>;
-  signup: (name: string, email: string, password: string) => Promise<void>;
-  logout: () => void;
+  user: UserDto | null;
+  isHydrated: boolean;
   hydrate: () => void;
-  setUser: (user: User) => void;
+  login: (email: string, password: string) => Promise<void>;
+  register: (name: string, email: string, password: string) => Promise<void>;
+  logout: () => void;
+}
+
+function readStoredUser(): UserDto | null {
+  const raw = localStorage.getItem(USER_STORAGE_KEY);
+  if (raw === null) return null;
+
+  try {
+    return JSON.parse(raw) as UserDto;
+  } catch {
+    // Corrupt entry: clear it rather than crashing the app on every load.
+    localStorage.removeItem(USER_STORAGE_KEY);
+    return null;
+  }
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
   user: null,
-  token: null,
-  loading: false,
-  error: null,
+  isHydrated: false,
 
   hydrate: () => {
-    const token = localStorage.getItem("token");
-    const userStr = localStorage.getItem("user");
-    if (token && userStr) {
-      try {
-        set({ token, user: JSON.parse(userStr) });
-      } catch {
-        localStorage.removeItem("token");
-        localStorage.removeItem("user");
-      }
+    // Both must be present. A user with no token cannot make requests, and a
+    // token with no user leaves the UI unable to render who is signed in — in
+    // either case, treat it as signed out.
+    const token = getAuthToken();
+    const user = readStoredUser();
+
+    if (token === null || user === null) {
+      setAuthToken(null);
+      localStorage.removeItem(USER_STORAGE_KEY);
+      set({ user: null, isHydrated: true });
+      return;
     }
+
+    set({ user, isHydrated: true });
   },
 
   login: async (email, password) => {
-    set({ loading: true, error: null });
-    try {
-      const { data } = await api.post<AuthResponse>("/auth/login", {
-        email,
-        password,
-      });
-      localStorage.setItem("token", data.token);
-      localStorage.setItem("user", JSON.stringify(data.user));
-      set({ user: data.user, token: data.token, loading: false });
-    } catch (err: any) {
-      const msg = err.response?.data?.error || "Login failed. Please try again.";
-      set({ error: msg, loading: false });
-      throw new Error(msg);
-    }
+    const result = await authApi.login({ email, password });
+    setAuthToken(result.token);
+    localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(result.user));
+    set({ user: result.user });
   },
 
-  signup: async (name, email, password) => {
-    set({ loading: true, error: null });
-    try {
-      const { data } = await api.post<AuthResponse>("/auth/signup", {
-        name,
-        email,
-        password,
-      });
-      localStorage.setItem("token", data.token);
-      localStorage.setItem("user", JSON.stringify(data.user));
-      set({ user: data.user, token: data.token, loading: false });
-    } catch (err: any) {
-      const msg = err.response?.data?.error || "Signup failed. Please try again.";
-      set({ error: msg, loading: false });
-      throw new Error(msg);
-    }
+  register: async (name, email, password) => {
+    const result = await authApi.register({ name, email, password });
+    setAuthToken(result.token);
+    localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(result.user));
+    set({ user: result.user });
   },
 
   logout: () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    set({ user: null, token: null });
-  },
-
-  setUser: (user: User) => {
-    localStorage.setItem("user", JSON.stringify(user));
-    set({ user });
+    setAuthToken(null);
+    localStorage.removeItem(USER_STORAGE_KEY);
+    set({ user: null });
   },
 }));

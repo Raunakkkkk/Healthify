@@ -7,10 +7,10 @@ import {
   ResponsiveContainer,
   ReferenceLine,
 } from "recharts";
-import type { DailyCalories } from "@/types";
+import type { CalorieTrendPoint } from "@/types";
 
 interface Props {
-  data: DailyCalories[];
+  data: CalorieTrendPoint[];
   /** Explicitly `| undefined` so callers may pass an unresolved goal through. */
   calorieTarget?: number | undefined;
 }

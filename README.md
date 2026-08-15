@@ -267,7 +267,7 @@ test cannot pass because some unrelated error was thrown.
 
 ## Current state
 
-Phases 0 and 1 of [the plan](docs/IMPLEMENTATION_PLAN.md) are complete.
+Phases 0, 1 and 2 of [the plan](docs/IMPLEMENTATION_PLAN.md) are complete.
 
 **Working now**
 - npm workspaces, strict TypeScript, one ESLint and Prettier config for the repo
@@ -279,15 +279,18 @@ Phases 0 and 1 of [the plan](docs/IMPLEMENTATION_PLAN.md) are complete.
   nineteen check constraints and the goal-overlap exclusion constraint, under
   versioned migrations
 - **A deterministic seed** producing 14 days of realistic data
-- 91 tests passing: 61 unit (12 shared, 40 server, 9 client) and 30 integration
+- **The whole API on Postgres** — meals, goals, auth and reports, through
+  repositories → services → thin routes. MongoDB and Mongoose are gone.
+- **Timezone-correct reports**, bucketed with `AT TIME ZONE` and gap-filled by
+  `generate_series`
+- **The web client on TanStack Query**, sharing the API's own Zod schemas
+- 123 tests passing: 61 unit (12 shared, 40 server, 9 client) and 62 integration
 
 **Not yet migrated**
-- Entries, goals, auth, reports and chat still run on Mongoose against the old
-  schema. They are mounted only when `MONGODB_URI` is set, so the server boots
-  without MongoDB. Phase 2 moves them onto the Postgres tables above and deletes
-  the Mongo code.
-- AI extraction and chat still call local Ollama models. Phases 5 and 6 replace
-  them with Gemini plus an offline mock provider.
+- AI extraction and chat return `AI_UNAVAILABLE` (503). They ran on locally
+  hosted Ollama models against MongoDB; Phases 5 and 6 rebuild them on Gemini
+  with an offline mock provider, so they will work with no API key and no 13 GB
+  download. Chat history is already served from Postgres.
 
 ---
 

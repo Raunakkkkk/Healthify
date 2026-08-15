@@ -68,7 +68,58 @@ The plan has not been rewritten for this yet — it happens at the start of Phas
 
 ---
 
-## 🟢 5. Project name settled on "Healthify AI"
+## 🟡 5. Profile editing and password change were dropped
+
+`ProfilePage` used to edit the profile and change the password through
+`/user/*`. Neither is an assignment requirement, and doing them properly means
+re-authentication before a password change, a verification flow for an email
+change, and invalidating existing tokens afterwards. Half of that is worse than
+none of it.
+
+The page is now a read-only account summary plus sign-out. Say the word and it
+comes back, done properly, as its own phase.
+
+---
+
+## 🟡 6. Chat and image-upload UI removed for now
+
+Their endpoints return `AI_UNAVAILABLE` (503) during the migration, so the
+components could only have shown an error. `ChatFab`, `ChatPanel`,
+`useNutriChat` and `ImageUpload` were deleted and are rebuilt in Phases 5 and 6
+against Gemini plus the offline mock provider — at which point they will
+actually work without a 13 GB local model.
+
+Chat *history* is already on Postgres and served normally.
+
+---
+
+## 🟢 7. API field names are camelCase, not snake_case
+
+The plan's §8 inherited `page_size` / `meal_type` / `protein_g` from the
+abandoned Python draft, where snake_case is idiomatic. In an all-TypeScript
+monorepo it forces a mapping layer at every boundary for no benefit, and it
+would defeat the point of sharing schemas between the two halves. The API is
+camelCase throughout.
+
+---
+
+## 🟢 8. Zod is re-exported from `shared`, and nothing imports it directly
+
+npm hoisted Zod **4** to the workspace root (drizzle-kit depends on
+`zod-validation-error`), which pushed a nested copy of Zod 3 into each of the
+three workspaces. A schema defined in `shared` then threw a `ZodError` from its
+own copy, while the API's error middleware tested `instanceof ZodError` against
+a different one — the check silently returned false, and **every validation
+failure surfaced as a 500 with a raw Zod dump instead of a 422 with per-field
+details**.
+
+`shared/src/zod.ts` is now the single source of `z` and `ZodError`, and `zod` is
+no longer a direct dependency of `server` or `client`. Worth knowing about
+because the symptom pointed nowhere near the cause.
+
+---
+
+## 🟢 9. Project name settled on "Healthify AI"
 
 The repo said `Healthify-AI`, the README said "NutriTrack", and `package.json`
 said `typeface-assignment`. Now consistently "Healthify AI" (`healthify-ai`,

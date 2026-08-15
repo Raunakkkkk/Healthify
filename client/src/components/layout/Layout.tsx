@@ -1,19 +1,19 @@
 import { useState } from "react";
 import { Outlet, Navigate } from "react-router-dom";
 import { useAuthStore } from "@/store/authStore";
-import { useChatStore } from "@/store/chatStore";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import Sidebar from "./Sidebar";
 import Header from "./Header";
-import ChatPanel from "@/components/chat/ChatPanel";
-import ChatFab from "@/components/chat/ChatFab";
 
 export default function Layout() {
   const user = useAuthStore((s) => s.user);
-  const chatOpen = useChatStore((s) => s.open);
+  const isHydrated = useAuthStore((s) => s.isHydrated);
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  if (!user) return <Navigate to="/login" replace />;
+  // Redirecting before hydration finishes would bounce a signed-in user to the
+  // login screen on every full page load.
+  if (!isHydrated) return null;
+  if (user === null) return <Navigate to="/login" replace />;
 
   return (
     <TooltipProvider delayDuration={0}>
@@ -25,8 +25,6 @@ export default function Layout() {
             <Outlet />
           </main>
         </div>
-        <ChatPanel />
-        {!chatOpen && <ChatFab />}
       </div>
     </TooltipProvider>
   );

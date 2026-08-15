@@ -1,31 +1,23 @@
 import type { NextFunction, Request, Response } from "express";
-import jwt from "jsonwebtoken";
-import { env } from "../config/env.js";
 import { UnauthorizedError } from "../errors/AppError.js";
-
-export interface AuthRequest extends Request {
-  userId?: string;
-}
+import { verifyToken } from "../services/authService.js";
+import type { UserId } from "../repositories/types.js";
 
 const BEARER_PREFIX = "Bearer ";
 
 /**
- * Narrows a decoded token to the one claim we rely on.
+ * The only place a `UserId` enters the system.
  *
- * The previous implementation cast the result of `jwt.verify` straight to
- * `{ userId: string }`. A token signed with the right secret but a different
- * payload shape would then have produced `req.userId === undefined`, and every
- * downstream query would have filtered on undefined instead of rejecting the
- * request. Verifying the signature is not the same as verifying the contents.
+ * Because `UserId` is a branded type, a repository call cannot be satisfied
+ * with an arbitrary string — the value has to originate from a verified token
+ * here. That turns "remember to scope this query to the current user" from a
+ * convention into something the compiler checks.
  */
-function readUserId(payload: string | jwt.JwtPayload): string {
-  if (typeof payload === "string" || typeof payload.userId !== "string") {
-    throw new UnauthorizedError("Invalid or expired token.");
-  }
-  return payload.userId;
+export interface AuthedRequest extends Request {
+  userId?: UserId;
 }
 
-export function authenticate(req: AuthRequest, _res: Response, next: NextFunction): void {
+export function authenticate(req: AuthedRequest, _res: Response, next: NextFunction): void {
   const header = req.headers.authorization;
 
   if (header === undefined || !header.startsWith(BEARER_PREFIX)) {
@@ -33,15 +25,26 @@ export function authenticate(req: AuthRequest, _res: Response, next: NextFunctio
     return;
   }
 
-  const token = header.slice(BEARER_PREFIX.length).trim();
-
   try {
-    // env.JWT_SECRET is validated at boot, so there is no `!` here and no
-    // possibility of signing against `undefined`.
-    req.userId = readUserId(jwt.verify(token, env.JWT_SECRET));
+    req.userId = verifyToken(header.slice(BEARER_PREFIX.length).trim());
     next();
-  } catch {
-    // Errors go through the shared envelope rather than an ad-hoc JSON body.
-    next(new UnauthorizedError("Invalid or expired token."));
+  } catch (error) {
+    next(error);
   }
+}
+
+/**
+ * Reads the authenticated user, or fails loudly.
+ *
+ * If this throws, a route was mounted without `authenticate` — a wiring bug, so
+ * it is a 500 rather than a 401. Silently treating it as "not signed in" would
+ * hide the mistake.
+ */
+export function requireUserId(req: AuthedRequest): UserId {
+  if (req.userId === undefined) {
+    throw new Error(
+      "Route reached a handler requiring a user without the authenticate middleware.",
+    );
+  }
+  return req.userId;
 }

@@ -3,7 +3,6 @@ import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
 import MealTimeline from "@/components/meals/MealTimeline";
 import FoodEntryForm from "@/components/meals/FoodEntryForm";
-import ImageUpload from "@/components/meals/ImageUpload";
 
 export default function MealsPage() {
   const [showForm, setShowForm] = useState(false);
@@ -16,7 +15,6 @@ export default function MealsPage() {
           <p className="text-sm text-muted-foreground lg:text-base">Track your daily food intake</p>
         </div>
         <div className="flex w-full gap-2 [&>*]:min-w-0 [&>*]:flex-1 sm:w-auto sm:flex-initial sm:flex-wrap [&>*]:sm:flex-none sm:gap-3 lg:gap-4 lg:shrink-0">
-          <ImageUpload />
           <Button
             onClick={() => setShowForm(true)}
             size="sm"

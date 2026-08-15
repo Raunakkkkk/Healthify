@@ -13,23 +13,30 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { useAuthStore } from "@/store/authStore";
+import { describeError } from "@/lib/errors";
 import toast from "react-hot-toast";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
-  const { login, loading } = useAuthStore();
+  const login = useAuthStore((state) => state.login);
+  const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitting(true);
     try {
       await login(email, password);
       toast.success("Welcome back!");
       navigate("/");
-    } catch (err: any) {
-      toast.error(err.message);
+    } catch (error) {
+      // The API deliberately returns one message for a wrong password and an
+      // unknown account, so it is shown verbatim rather than reinterpreted.
+      toast.error(describeError(error, "Could not sign in."));
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -40,7 +47,7 @@ export default function LoginPage() {
           <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg">
             <Salad className="h-8 w-8" />
           </div>
-          <h1 className="text-2xl font-bold">Welcome to NutriTrack</h1>
+          <h1 className="text-2xl font-bold">Welcome to Healthify AI</h1>
           <p className="mt-1 text-muted-foreground">Track your nutrition, reach your goals</p>
         </div>
 
@@ -87,8 +94,8 @@ export default function LoginPage() {
             </CardContent>
 
             <CardFooter className="flex-col gap-4">
-              <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? "Signing in..." : "Sign in"}
+              <Button type="submit" className="w-full" disabled={submitting}>
+                {submitting ? "Signing in..." : "Sign in"}
               </Button>
               <p className="text-center text-sm text-muted-foreground">
                 Don't have an account?{" "}

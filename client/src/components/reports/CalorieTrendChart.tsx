@@ -10,10 +10,10 @@ import {
   Legend,
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import type { DailyCalories } from "@/types";
+import type { CalorieTrendPoint } from "@/types";
 
 interface Props {
-  data: DailyCalories[];
+  data: CalorieTrendPoint[];
   /** Explicitly `| undefined` so callers may pass an unresolved goal through. */
   calorieTarget?: number | undefined;
 }

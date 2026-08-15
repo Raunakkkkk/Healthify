@@ -9,37 +9,43 @@ import {
   Legend,
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import type { GoalVsActual } from "@/types";
+import type { GoalComparison as GoalComparisonData } from "@/types";
 
 interface Props {
-  data: GoalVsActual | null;
+  data: GoalComparisonData | undefined;
 }
 
 export default function GoalComparison({ data }: Props) {
-  if (!data) {
+  // `targets` is null when no goal covered any day in the range — a different
+  // situation from "the request failed", and it deserves a guiding message
+  // rather than a chart of zeros.
+  if (data === undefined || data.targets === null) {
     return (
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Goal vs Actual</CardTitle>
+          <CardTitle className="text-base">Goal vs actual</CardTitle>
         </CardHeader>
         <CardContent>
-          <p className="text-sm text-muted-foreground">Set a goal to see your comparison.</p>
+          <p className="text-sm text-muted-foreground">
+            No goal was set for this period. Set one to compare your intake against a target.
+          </p>
         </CardContent>
       </Card>
     );
   }
 
+  const { averages, targets } = data;
   const comparison = [
-    { name: "Calories", actual: data.averages.calories, target: data.targets.calories },
-    { name: "Protein", actual: data.averages.protein, target: data.targets.protein },
-    { name: "Carbs", actual: data.averages.carbs, target: data.targets.carbs },
-    { name: "Fats", actual: data.averages.fats, target: data.targets.fats },
+    { name: "Calories", actual: averages.calories, target: targets.calories },
+    { name: "Protein", actual: averages.proteinG, target: targets.proteinG },
+    { name: "Carbs", actual: averages.carbsG, target: targets.carbsG },
+    { name: "Fat", actual: averages.fatG, target: targets.fatG },
   ];
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Goal vs Actual (Daily Avg)</CardTitle>
+        <CardTitle className="text-base">Goal vs actual (daily average)</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="h-56 sm:h-72">

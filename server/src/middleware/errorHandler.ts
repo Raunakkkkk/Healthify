@@ -1,5 +1,5 @@
 import type { NextFunction, Request, Response } from "express";
-import { ZodError } from "zod";
+import { ZodError } from "@healthify/shared";
 import { ERROR_STATUS, type ApiErrorEnvelope, type FieldError } from "@healthify/shared";
 import { logger } from "../config/logger.js";
 import { isProduction } from "../config/env.js";

@@ -1,39 +1,83 @@
 import { Router } from "express";
+import { z } from "@healthify/shared";
 import {
-  getEntries,
-  createEntry,
-  updateEntry,
-  deleteEntry,
-} from "../controllers/entryController.js";
-import { authenticate } from "../middleware/auth.js";
-import { validate } from "../middleware/validate.js";
-import { z } from "zod";
+  foodEntryCreateSchema,
+  foodEntryQuerySchema,
+  foodEntryUpdateSchema,
+  type FoodEntryCreate,
+  type FoodEntryQuery,
+  type FoodEntryUpdate,
+} from "@healthify/shared";
+import { authenticate, requireUserId } from "../middleware/auth.js";
+import { validateBody, validateParams, validateQuery, validated } from "../middleware/validate.js";
+import * as service from "../services/foodEntryService.js";
+import { asyncHandler } from "../lib/asyncHandler.js";
 
-const router = Router();
+/**
+ * Routes are wiring only: authenticate, validate, call the service, respond.
+ * No business rule and no database call appears in this file.
+ */
+export const entriesRouter: Router = Router();
 
-const entrySchema = z.object({
-  mealType: z.enum(["breakfast", "lunch", "dinner", "snack"]),
-  foodName: z.string().min(1),
-  quantity: z.number().min(0),
-  unit: z.string().min(1),
-  calories: z.number().min(0),
-  macros: z
-    .object({
-      protein: z.number().min(0).optional(),
-      carbs: z.number().min(0).optional(),
-      fats: z.number().min(0).optional(),
-    })
-    .optional(),
-  micronutrients: z.record(z.number()).optional(),
-  timestamp: z.string().or(z.date()).optional(),
-  source: z.enum(["manual", "ai"]).optional(),
-  imageId: z.string().nullable().optional(),
-});
+const idParamSchema = z.object({ id: z.string().uuid("Not a valid entry id") });
+type IdParam = z.infer<typeof idParamSchema>;
 
-router.use(authenticate);
-router.get("/", getEntries as any);
-router.post("/", validate(entrySchema), createEntry as any);
-router.put("/:id", updateEntry as any);
-router.delete("/:id", deleteEntry as any);
+entriesRouter.use(authenticate);
 
-export default router;
+entriesRouter.get(
+  "/",
+  validateQuery(foodEntryQuerySchema),
+  asyncHandler(async (req, res) => {
+    const page = await service.listEntries(
+      requireUserId(req),
+      validated<FoodEntryQuery>(req, "query"),
+    );
+    res.json(page);
+  }),
+);
+
+entriesRouter.get(
+  "/:id",
+  validateParams(idParamSchema),
+  asyncHandler(async (req, res) => {
+    const entry = await service.getEntry(requireUserId(req), validated<IdParam>(req, "params").id);
+    res.json(entry);
+  }),
+);
+
+entriesRouter.post(
+  "/",
+  validateBody(foodEntryCreateSchema),
+  asyncHandler(async (req, res) => {
+    // No provenance argument: an entry created through the REST API is MANUAL
+    // by definition, and the client has no way to claim otherwise.
+    const entry = await service.createEntry(
+      requireUserId(req),
+      validated<FoodEntryCreate>(req, "body"),
+    );
+    res.status(201).json(entry);
+  }),
+);
+
+entriesRouter.patch(
+  "/:id",
+  validateParams(idParamSchema),
+  validateBody(foodEntryUpdateSchema),
+  asyncHandler(async (req, res) => {
+    const entry = await service.updateEntry(
+      requireUserId(req),
+      validated<IdParam>(req, "params").id,
+      validated<FoodEntryUpdate>(req, "body"),
+    );
+    res.json(entry);
+  }),
+);
+
+entriesRouter.delete(
+  "/:id",
+  validateParams(idParamSchema),
+  asyncHandler(async (req, res) => {
+    await service.deleteEntry(requireUserId(req), validated<IdParam>(req, "params").id);
+    res.status(204).send();
+  }),
+);

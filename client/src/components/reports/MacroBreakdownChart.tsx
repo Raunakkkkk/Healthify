@@ -9,10 +9,10 @@ import {
   Legend,
 } from "recharts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import type { MacroDay } from "@/types";
+import type { DailyTotals } from "@/types";
 
 interface Props {
-  data: MacroDay[];
+  data: DailyTotals[];
 }
 
 export default function MacroBreakdownChart({ data }: Props) {
@@ -47,9 +47,9 @@ export default function MacroBreakdownChart({ data }: Props) {
                 }}
               />
               <Legend />
-              <Bar dataKey="protein" name="Protein" fill="#3b82f6" radius={[2, 2, 0, 0]} />
-              <Bar dataKey="carbs" name="Carbs" fill="#f59e0b" radius={[2, 2, 0, 0]} />
-              <Bar dataKey="fats" name="Fats" fill="#ef4444" radius={[2, 2, 0, 0]} />
+              <Bar dataKey="proteinG" name="Protein" fill="#3b82f6" radius={[2, 2, 0, 0]} />
+              <Bar dataKey="carbsG" name="Carbs" fill="#f59e0b" radius={[2, 2, 0, 0]} />
+              <Bar dataKey="fatG" name="Fat" fill="#ef4444" radius={[2, 2, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>

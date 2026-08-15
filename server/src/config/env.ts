@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { config as loadDotenv } from "dotenv";
-import { z } from "zod";
+import { z } from "@healthify/shared";
 
 /**
  * `.env` lives at the repository root, but npm workspaces run this package with
@@ -54,10 +54,6 @@ const envSchema = z
     DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
     /** Session pooler (port 5432). Falls back to DATABASE_URL when unset. */
     MIGRATION_DATABASE_URL: z.string().min(1).optional(),
-
-    // --- legacy, removed in Phase 2 -----------------------------------------
-    /** MongoDB is being migrated away from; the server boots fine without it. */
-    MONGODB_URI: z.string().min(1).optional(),
 
     // --- auth ---------------------------------------------------------------
     JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),

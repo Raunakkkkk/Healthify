@@ -13,6 +13,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { useAuthStore } from "@/store/authStore";
+import { describeError } from "@/lib/errors";
 import toast from "react-hot-toast";
 
 export default function SignupPage() {
@@ -21,7 +22,8 @@ export default function SignupPage() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [showPw, setShowPw] = useState(false);
-  const { signup, loading } = useAuthStore();
+  const register = useAuthStore((state) => state.register);
+  const [submitting, setSubmitting] = useState(false);
   const navigate = useNavigate();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -30,12 +32,15 @@ export default function SignupPage() {
       toast.error("Passwords don't match");
       return;
     }
+    setSubmitting(true);
     try {
-      await signup(name, email, password);
+      await register(name, email, password);
       toast.success("Account created!");
       navigate("/");
-    } catch (err: any) {
-      toast.error(err.message);
+    } catch (error) {
+      toast.error(describeError(error, "Could not create your account."));
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -117,8 +122,8 @@ export default function SignupPage() {
             </CardContent>
 
             <CardFooter className="flex-col gap-4">
-              <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? "Creating account..." : "Create account"}
+              <Button type="submit" className="w-full" disabled={submitting}>
+                {submitting ? "Creating account..." : "Create account"}
               </Button>
               <p className="text-center text-sm text-muted-foreground">
                 Already have an account?{" "}

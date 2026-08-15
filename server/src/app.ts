@@ -1,24 +1,15 @@
 import express, { type Express } from "express";
 import cors from "cors";
 import helmet from "helmet";
-import rateLimit from "express-rate-limit";
-import { corsOrigins, env } from "./config/env.js";
-import { logger } from "./config/logger.js";
+import { corsOrigins } from "./config/env.js";
 import { requestContextMiddleware } from "./middleware/requestContext.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import { healthRouter } from "./routes/health.js";
-
-// --- legacy MongoDB routes ----------------------------------------------------
-// These still run on Mongoose and are replaced by Postgres equivalents in
-// Phase 2. They are mounted only when MONGODB_URI is configured, so the server
-// boots and `/health` works during the migration window without a Mongo
-// instance. Delete this block, and the imports, once Phase 2 lands.
-import authRoutes from "./routes/auth.js";
-import goalRoutes from "./routes/goals.js";
-import entryRoutes from "./routes/entries.js";
-import reportRoutes from "./routes/reports.js";
-import aiRoutes from "./routes/ai.js";
-import userRoutes from "./routes/user.js";
+import { authRouter } from "./routes/auth.js";
+import { entriesRouter } from "./routes/entries.js";
+import { goalsRouter } from "./routes/goals.js";
+import { reportsRouter } from "./routes/reports.js";
+import { aiRouter } from "./routes/ai.js";
 
 export const API_PREFIX = "/api/v1";
 
@@ -43,34 +34,12 @@ export function createApp(): Express {
   );
   app.use(express.json({ limit: "10mb" }));
 
-  const authLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: 20,
-    standardHeaders: true,
-    legacyHeaders: false,
-  });
-  const aiLimiter = rateLimit({
-    windowMs: 60 * 1000,
-    max: 15,
-    standardHeaders: true,
-    legacyHeaders: false,
-  });
-
   app.use(`${API_PREFIX}/health`, healthRouter);
-
-  if (env.MONGODB_URI === undefined) {
-    logger.warn(
-      "MONGODB_URI is not set — legacy Mongo-backed routes are disabled. " +
-        "Only /health is available until the Phase 2 Postgres cutover.",
-    );
-  } else {
-    app.use(`${API_PREFIX}/auth`, authLimiter, authRoutes);
-    app.use(`${API_PREFIX}/goals`, goalRoutes);
-    app.use(`${API_PREFIX}/entries`, entryRoutes);
-    app.use(`${API_PREFIX}/reports`, reportRoutes);
-    app.use(`${API_PREFIX}/ai`, aiLimiter, aiRoutes);
-    app.use(`${API_PREFIX}/user`, userRoutes);
-  }
+  app.use(`${API_PREFIX}/auth`, authRouter);
+  app.use(`${API_PREFIX}/food-entries`, entriesRouter);
+  app.use(`${API_PREFIX}/goals`, goalsRouter);
+  app.use(`${API_PREFIX}/reports`, reportsRouter);
+  app.use(`${API_PREFIX}/ai`, aiRouter);
 
   // Order matters: unmatched routes become a NotFoundError so that a 404 uses
   // the same envelope as every other error, instead of Express's HTML page.

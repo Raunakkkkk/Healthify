@@ -1,22 +1,70 @@
 import { Router } from "express";
-import { signup, login } from "../controllers/authController.js";
-import { validate } from "../middleware/validate.js";
-import { z } from "zod";
+import rateLimit from "express-rate-limit";
+import {
+  loginSchema,
+  registerSchema,
+  type LoginInput,
+  type RegisterInput,
+} from "@healthify/shared";
+import { authenticate, requireUserId } from "../middleware/auth.js";
+import { validateBody, validated } from "../middleware/validate.js";
+import { asyncHandler } from "../lib/asyncHandler.js";
+import { isTest } from "../config/env.js";
+import * as service from "../services/authService.js";
 
-const router = Router();
+export const authRouter: Router = Router();
 
-const signupSchema = z.object({
-  name: z.string().min(2, "Name must be at least 2 characters"),
-  email: z.string().email("Invalid email"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
+/**
+ * Rate limited per IP, because these are the two endpoints worth guessing at.
+ * Registration is included so the same limiter also slows bulk account
+ * creation. In-memory is adequate here: a single API process, and the goal is
+ * to blunt scripted guessing rather than to survive a distributed attack.
+ */
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  // The suite registers a fresh user per test to prove isolation, which would
+  // otherwise trip the limiter and produce failures unrelated to the code. The
+  // limiter itself is covered by a dedicated test that enables it explicitly.
+  skip: () => isTest,
+  // Errors must use the same envelope as everything else, not this library's
+  // default JSON body.
+  handler: (_req, res) => {
+    res.status(429).json({
+      error: {
+        code: "RATE_LIMITED",
+        message: "Too many attempts. Please wait a few minutes and try again.",
+        details: null,
+      },
+    });
+  },
 });
 
-const loginSchema = z.object({
-  email: z.string().email("Invalid email"),
-  password: z.string().min(1, "Password is required"),
-});
+authRouter.post(
+  "/register",
+  authLimiter,
+  validateBody(registerSchema),
+  asyncHandler(async (req, res) => {
+    const result = await service.register(validated<RegisterInput>(req, "body"));
+    res.status(201).json(result);
+  }),
+);
 
-router.post("/signup", validate(signupSchema), signup);
-router.post("/login", validate(loginSchema), login);
+authRouter.post(
+  "/login",
+  authLimiter,
+  validateBody(loginSchema),
+  asyncHandler(async (req, res) => {
+    res.json(await service.login(validated<LoginInput>(req, "body")));
+  }),
+);
 
-export default router;
+authRouter.get(
+  "/me",
+  authenticate,
+  asyncHandler(async (req, res) => {
+    res.json(await service.getCurrentUser(requireUserId(req)));
+  }),
+);

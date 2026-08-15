@@ -1,8 +1,6 @@
-import { useEffect } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import { useAuthStore } from "@/store/authStore";
-import { useThemeStore } from "@/store/themeStore";
 import Layout from "@/components/layout/Layout";
 import LoginPage from "@/pages/LoginPage";
 import SignupPage from "@/pages/SignupPage";
@@ -13,14 +11,10 @@ import GoalsPage from "@/pages/GoalsPage";
 import ProfilePage from "@/pages/ProfilePage";
 
 export default function App() {
-  const hydrate = useAuthStore((s) => s.hydrate);
-  const themeHydrate = useThemeStore((s) => s.hydrate);
+  // Hydration runs before the first render (see main.tsx), so `user` is already
+  // correct here. Doing it in an effect instead would render the login screen
+  // for one frame on every reload for a signed-in user.
   const user = useAuthStore((s) => s.user);
-
-  useEffect(() => {
-    hydrate();
-    themeHydrate();
-  }, [hydrate, themeHydrate]);
 
   return (
     <BrowserRouter>
