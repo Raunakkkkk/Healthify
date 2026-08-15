@@ -1,0 +1,21 @@
+# Normalise line endings to LF in the repository.
+#
+# Prettier is configured with `endOfLine: lf`, but git on Windows would
+# otherwise commit CRLF — which shows up as a whole-file diff for anyone on
+# Linux or macOS, and makes `prettier --check` fail on their machine.
+* text=auto eol=lf
+
+# Binary files git must not touch.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+
+# Generated — collapse in diffs and exclude from language statistics.
+package-lock.json linguist-generated=true -diff
+client/src/components/ui/** linguist-vendored=true
