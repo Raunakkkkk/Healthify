@@ -6,4 +6,6 @@
  */
 export * from "./errors.js";
 export * from "./health.js";
+export * from "./micronutrients.js";
+export * from "./nutrition.js";
 export * from "./pagination.js";

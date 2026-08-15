@@ -4,6 +4,9 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["tests/**/*.test.ts"],
+    // Integration tests need a live Postgres and have their own config, so they
+    // must not run here — `npm test` has to work on a clean clone.
+    exclude: ["tests/integration/**"],
     /**
      * `config/env.ts` parses the environment at import time and refuses to start
      * without these, which is the behaviour we want in production. Supplying

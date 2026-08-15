@@ -404,6 +404,26 @@ surfaced **17 latent bugs** in the existing code, all fixed — see
 
 **Done when:** fresh database → migrate → seed produces a complete dataset · data survives a restart · the overlap constraint provably rejects a conflicting goal · catalog validation unit tests pass (good keys, unknown keys, negative values).
 
+**Completed 2026-08-15.** Five tables, three enums, five query indexes, nineteen
+check constraints, and the `EXCLUDE USING gist` goal-overlap constraint, applied
+via two migrations and verified by dropping the database and rebuilding it from
+empty. 30 integration tests run against a real Postgres, each in a
+rolled-back transaction, and each asserts the violated constraint **by name** so
+a test cannot pass because some unrelated error was thrown.
+
+Two bugs found and fixed during the phase:
+- Interpolating `MAX_CALORIES_PER_ENTRY` into a Drizzle `sql` template emitted a
+  bind placeholder — the migration contained `calories <= $1` and would have
+  produced a broken constraint. Only visible by reading the generated SQL.
+- The first draft required a confidence score on every non-`MANUAL` entry, which
+  would have rejected chat-logged meals. Only the `MANUAL ⇒ NULL` direction is a
+  real invariant.
+
+Also added `lib/timezone.ts` (12 tests, including DST transitions) for building
+instants from wall-clock times, which the seed needs; the seed test asserts the
+data spans exactly **14** local days, which is the standing guard against the
+UTC-bucketing defect §3.1.
+
 ### Phase 2 — Data access, entries API, hardening · ~7h
 - `repositories/` — every method takes `userId` as a required parameter, enforced by the signature so an unscoped query cannot be written by accident
 - `services/` — validation, ownership checks, business rules; no `req`/`res`
@@ -529,7 +549,7 @@ Backend → Render or Railway, `DATABASE_URL` → Supabase, migrations on releas
 ## 13. Progress tracker
 
 - [x] **Phase 0** — Restructure & foundation *(complete — verified end to end against Docker Postgres; 37 tests, full gate green)*
-- [ ] **Phase 1** — Postgres schema & migrations
+- [x] **Phase 1** — Postgres schema & migrations *(complete — 30 integration tests against a real Postgres)*
 - [ ] **Phase 2** — Data access, entries API, hardening
 - [ ] **Phase 3** — Goals API
 - [ ] **Phase 4** — Reports, rewritten

@@ -117,7 +117,24 @@ MIGRATION_DATABASE_URL=...pooler.supabase.com:5432/postgres  # session pooler
 > run prepared statements or DDL. The app detects the port and disables prepared
 > statements on its own, but migrations need the session pooler (5432).
 
-### 4. Run
+### 4. Create the schema and load demo data
+
+```bash
+npm run db:migrate
+npm run db:seed
+```
+
+The seed produces 14 days of meals across all four meal types, two
+non-overlapping goals, and a demo account:
+
+```
+demo@healthify.app / demo1234
+```
+
+It is deterministic — the same 14 days every run — and re-running it replaces
+the previous data rather than accumulating more.
+
+### 5. Run
 
 ```bash
 npm run dev
@@ -145,7 +162,8 @@ Run from the repo root.
 | `npm run dev` | API and web client together, both with hot reload |
 | `npm run dev:server` / `npm run dev:client` | Just one of them |
 | `npm run build` | Production build of both |
-| `npm test` | Test suites in every workspace |
+| `npm test` | Unit tests in every workspace — no database needed |
+| `npm run test:integration` | Integration tests against a real Postgres |
 | `npm run lint` | ESLint across all three workspaces |
 | `npm run typecheck` | TypeScript across all three workspaces |
 | `npm run format` | Prettier, write mode |
@@ -214,21 +232,42 @@ from one that does not exist.
 ## Testing
 
 ```bash
-npm test
+npm test                  # unit — fast, no database required
+npm run test:integration  # needs docker compose up -d db && npm run db:migrate
 ```
 
-- **Server** — Vitest, with Supertest driving the Express app in-process.
-  Integration tests run against a real Postgres in a rolled-back transaction:
-  no mocked ORM, and no SQLite-versus-Postgres behaviour gap.
-- **Client** — Vitest with Testing Library and jsdom.
+- **Unit** — Vitest across all three workspaces. Supertest drives the Express
+  app in-process, so route and error-envelope behaviour is covered without a
+  network listener.
+- **Integration** — run against a **real Postgres**, each test wrapped in a
+  transaction that is always rolled back. No mocked ORM and no SQLite stand-in:
+  the subjects are check constraints, an `EXCLUDE` constraint and cascade
+  behaviour, none of which exist outside a real Postgres, so testing them
+  against a fake would prove nothing.
 
 The AI provider is the one dependency that is stubbed.
+
+### Data model
+
+The database is not merely a store; the invariants live in it.
+
+| Guarantee | Enforced by |
+|---|---|
+| At most one goal applies to a user on any given day | `EXCLUDE USING gist` over `(user_id, daterange)` |
+| A hand-typed entry cannot carry an AI confidence score | `food_entries_manual_has_no_confidence` |
+| Calories are within 0–5000 per entry | `food_entries_calories_range` |
+| Email is stored lower-cased, so a lookup cannot silently miss | `users_email_lowercase` + unique |
+| Deleting a user removes their entries, goals, images and messages | `ON DELETE CASCADE` |
+| Deleting an image keeps the entry and clears the reference | `ON DELETE SET NULL` |
+
+Each row above has a test that asserts the constraint fires *by name* — so a
+test cannot pass because some unrelated error was thrown.
 
 ---
 
 ## Current state
 
-Phase 0 of [the plan](docs/IMPLEMENTATION_PLAN.md) is complete. Concretely:
+Phases 0 and 1 of [the plan](docs/IMPLEMENTATION_PLAN.md) are complete.
 
 **Working now**
 - npm workspaces, strict TypeScript, one ESLint and Prettier config for the repo
@@ -236,13 +275,17 @@ Phase 0 of [the plan](docs/IMPLEMENTATION_PLAN.md) is complete. Concretely:
 - Structured JSON logging with request-id correlation
 - The single error envelope, the `AppError` hierarchy, and a 404 handler
 - `GET /api/v1/health`, reporting Postgres reachability
-- Postgres connection through Drizzle, including the Supabase pooler handling
-- 37 tests passing (28 server, 9 client)
+- **The full Postgres schema** — five tables, three enums, five query indexes,
+  nineteen check constraints and the goal-overlap exclusion constraint, under
+  versioned migrations
+- **A deterministic seed** producing 14 days of realistic data
+- 91 tests passing: 61 unit (12 shared, 40 server, 9 client) and 30 integration
 
 **Not yet migrated**
-- Entries, goals, auth, reports and chat still run on Mongoose. They are mounted
-  only when `MONGODB_URI` is set, so the server boots without MongoDB. Phase 2
-  moves them to Postgres and deletes the Mongo code.
+- Entries, goals, auth, reports and chat still run on Mongoose against the old
+  schema. They are mounted only when `MONGODB_URI` is set, so the server boots
+  without MongoDB. Phase 2 moves them onto the Postgres tables above and deletes
+  the Mongo code.
 - AI extraction and chat still call local Ollama models. Phases 5 and 6 replace
   them with Gemini plus an offline mock provider.
 

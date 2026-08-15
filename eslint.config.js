@@ -109,6 +109,18 @@ export default defineConfig([
     },
   },
 
+  /**
+   * ---- CLI entry points -----------------------------------------------------
+   * These are run by hand and their whole job is to report to the operator, so
+   * stdout is the interface. The structured logger is wrong here: it can be
+   * silenced by LOG_LEVEL, and a migration result or a set of demo credentials
+   * must always be visible.
+   */
+  {
+    files: ["server/src/db/seed.ts", "server/src/db/migrate.ts"],
+    rules: { "no-console": "off" },
+  },
+
   // ---- tests: relax the rules that only make sense in production code ---------
   {
     files: ["**/*.test.{ts,tsx}", "**/tests/**/*.{ts,tsx}"],
