@@ -30,7 +30,7 @@ Bulk PDF import — the third bonus — is not implemented.
 
 ```
 Browser  (React 19 + Vite)
-    │  REST + SSE   (Vite proxies /api to :5000 in development)
+    │  REST + SSE   (Vite proxies /api to :8000 in development)
     ▼
 API      (Express 4 + TypeScript)
     ├── Postgres      via Drizzle ORM — all application data
@@ -69,8 +69,10 @@ docker compose up -d db     # Postgres on :5433
 npm run db:migrate
 npm run db:seed
 
-npm run dev                 # API :5000, web client :5173
+npm run dev                 # API :8000, web client :3000
 ```
+
+Then open **http://localhost:3000**.
 
 Sign in with the seeded account:
 
@@ -85,7 +87,7 @@ You can also create your own account from the sign-up page.
 Check the API is healthy:
 
 ```bash
-curl http://localhost:5000/api/v1/health
+curl http://localhost:8000/api/v1/health
 # {"status":"ok","database":"ok","version":"1.0.0","timestamp":"..."}
 ```
 
@@ -132,9 +134,9 @@ stops the server with a message naming the variable. Annotated in
 | `DATABASE_URL` | **yes** | — | Postgres connection string |
 | `JWT_SECRET` | **yes** | — | Token signing key, min 32 chars |
 | `MIGRATION_DATABASE_URL` | no | `DATABASE_URL` | Session-pooler URL for migrations |
-| `PORT` | no | `5000` | API port |
+| `PORT` | no | `8000` | API port |
 | `NODE_ENV` | no | `development` | `development` \| `test` \| `production` |
-| `CORS_ORIGINS` | no | `http://localhost:5173` | Comma-separated allowed origins |
+| `CORS_ORIGINS` | no | `http://localhost:3000` | Comma-separated allowed origins |
 | `TRUST_PROXY` | no | `0` | Reverse proxies in front of the API — set to `1` behind one, or the rate limiter buckets every user together |
 | `JWT_EXPIRES_IN` | no | `7d` | Token lifetime |
 | `APP_TIMEZONE` | no | `Asia/Kolkata` | Where a calendar day starts when a request omits `tz` |

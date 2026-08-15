@@ -50,11 +50,16 @@ export default defineConfig({
     chunkSizeWarningLimit: 700,
   },
   server: {
+    port: 3000,
+    // Vite silently moves to the next free port otherwise, and the API's
+    // CORS_ORIGINS names 3000 specifically — so a taken port would surface much
+    // later as a failed request rather than here, where the cause is obvious.
+    strictPort: true,
     proxy: {
       // Keeps the browser on one origin in development, so there is no CORS
       // preflight locally. Production points VITE_API_BASE_URL at the real API.
       "/api": {
-        target: "http://localhost:5000",
+        target: "http://localhost:8000",
         changeOrigin: true,
       },
     },

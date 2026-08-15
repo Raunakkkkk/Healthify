@@ -11,7 +11,7 @@ describe("parseEnv", () => {
     const env = parseEnv({ ...minimal });
 
     expect(env.NODE_ENV).toBe("development");
-    expect(env.PORT).toBe(5000);
+    expect(env.PORT).toBe(8000);
     expect(env.AI_PROVIDER).toBe("mock");
     expect(env.APP_TIMEZONE).toBe("Asia/Kolkata");
   });

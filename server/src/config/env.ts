@@ -48,7 +48,7 @@ const booleanish = z
 const envSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-    PORT: z.coerce.number().int().min(1).max(65535).default(5000),
+    PORT: z.coerce.number().int().min(1).max(65535).default(8000),
 
     // --- database -----------------------------------------------------------
     DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
@@ -61,7 +61,7 @@ const envSchema = z
 
     // --- http ---------------------------------------------------------------
     /** Comma-separated list of allowed browser origins. */
-    CORS_ORIGINS: z.string().default("http://localhost:5173"),
+    CORS_ORIGINS: z.string().default("http://localhost:3000"),
 
     /**
      * How many reverse proxies sit in front of the API.
