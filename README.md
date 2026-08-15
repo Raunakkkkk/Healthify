@@ -1,0 +1,261 @@
+# Healthify AI
+
+A personal calorie and nutrition tracker. Log meals, set health goals, visualise
+macro and micronutrient trends, extract nutrition from a photo of a plate or a
+nutrition label using AI, and do all of it through a conversational assistant.
+
+> **Status: migration in progress.** This codebase is being moved from MongoDB
+> to Postgres and from local Ollama models to Google Gemini, phase by phase, as
+> laid out in [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
+> Phase 0 (foundation) is complete. See [Current state](#current-state) for
+> exactly what runs today.
+
+---
+
+## Features
+
+| Feature | Description |
+|---|---|
+| **Meal logging** | Food entries grouped by meal type (Breakfast, Lunch, Dinner, Snack) with quantity, calories, macros and micronutrients |
+| **Goal setting** | Daily calorie and macro targets with an optional weight goal and date range; the app resolves which goal applies to any given date |
+| **Dashboard** | Today's calorie and macro progress against the active goal, plus a weekly sparkline |
+| **Reports** | Weekly calorie trend, macro breakdown by day, micronutrient summary, and goal-vs-actual comparison |
+| **AI image extraction** | Upload a nutrition label or a photo of a meal; the extracted values pre-fill the entry form for review before saving |
+| **AI chat** | A conversational assistant that can log meals, query intake, update goals and summarise the week |
+| **Multi-user** | JWT signup and login; every entry, goal and message is scoped to its owner |
+
+---
+
+## Architecture
+
+```
+Browser  (React 19 + Vite)
+    │  REST + SSE   (Vite proxies /api to :5000 in development)
+    ▼
+API      (Express 4 + TypeScript)
+    ├── Postgres        via Drizzle ORM — all application data
+    ├── Cloudinary      image storage (optional)
+    └── Gemini          AI extraction and chat (mock provider by default)
+```
+
+The web client holds **no** database credentials and never queries the database.
+All data access and business logic live behind the API, which the client reaches
+exclusively over HTTP.
+
+### Layout
+
+```
+client/    React + Vite web app
+server/    Express REST API
+shared/    Zod schemas, types and constants compiled into BOTH sides
+docs/      Implementation plan and parked decisions
+```
+
+`shared/` is the reason the two halves cannot drift: a request schema is
+declared once, then validates the request on the server, types the client call,
+and drives the form. A mismatch is a compile error rather than a runtime
+surprise.
+
+### Layering, inside `server/`
+
+```
+route → controller → service → repository → database
+```
+
+Controllers parse and respond. Services hold business rules and never see
+`req`/`res`. Repositories hold no rules, and every method takes the owning user
+id as a required parameter — so an unscoped query cannot be written by accident.
+
+---
+
+## Setup
+
+### Prerequisites
+
+- **Node.js 20+**
+- **A Postgres database** — either Docker (below) or a free [Supabase](https://supabase.com) project
+- Optional: a [Gemini API key](https://aistudio.google.com/apikey) — the app runs fully without one
+- Optional: a [Cloudinary](https://cloudinary.com) account — image extraction works without one, images just aren't stored
+
+### 1. Install
+
+```bash
+npm install
+```
+
+One command from the repo root installs all three workspaces.
+
+### 2. Configure
+
+```bash
+cp .env.example .env
+```
+
+The defaults work as-is against the Docker database below. The only value you
+must change for production use is `JWT_SECRET`:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+```
+
+### 3. Start a database
+
+**Docker** (nothing to sign up for):
+
+```bash
+docker compose up -d db
+```
+
+**Or Supabase** — copy two connection strings from Project Settings → Database:
+
+```bash
+DATABASE_URL=...pooler.supabase.com:6543/postgres            # transaction pooler
+MIGRATION_DATABASE_URL=...pooler.supabase.com:5432/postgres  # session pooler
+```
+
+> The two ports are not interchangeable. The transaction pooler (6543) cannot
+> run prepared statements or DDL. The app detects the port and disables prepared
+> statements on its own, but migrations need the session pooler (5432).
+
+### 4. Run
+
+```bash
+npm run dev
+```
+
+Starts the API on **http://localhost:5000** and the web client on
+**http://localhost:5173**. Confirm the API is healthy:
+
+```bash
+curl http://localhost:5000/api/v1/health
+# {"status":"ok","database":"ok","version":"1.0.0","timestamp":"..."}
+```
+
+`"status":"degraded"` with `"database":"error"` means the API is up but cannot
+reach Postgres — check `DATABASE_URL` and that the container is running.
+
+---
+
+## Commands
+
+Run from the repo root.
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | API and web client together, both with hot reload |
+| `npm run dev:server` / `npm run dev:client` | Just one of them |
+| `npm run build` | Production build of both |
+| `npm test` | Test suites in every workspace |
+| `npm run lint` | ESLint across all three workspaces |
+| `npm run typecheck` | TypeScript across all three workspaces |
+| `npm run format` | Prettier, write mode |
+| `npm run check` | lint + format check + typecheck + test — the full gate |
+| `npm run db:migrate` | Apply database migrations |
+| `npm run db:seed` | Load demo data |
+
+---
+
+## Configuration
+
+Every variable is validated at startup by `server/src/config/env.ts`. A missing
+or malformed value stops the server with a message naming the variable, rather
+than failing later inside a request. Full annotations are in
+[`.env.example`](.env.example).
+
+| Variable | Required | Default | Purpose |
+|---|---|---|---|
+| `DATABASE_URL` | **yes** | — | Postgres connection string |
+| `JWT_SECRET` | **yes** | — | Token signing key; minimum 32 characters |
+| `MIGRATION_DATABASE_URL` | no | `DATABASE_URL` | Session-pooler URL for migrations |
+| `PORT` | no | `5000` | API port |
+| `NODE_ENV` | no | `development` | `development` \| `test` \| `production` |
+| `CORS_ORIGINS` | no | `http://localhost:5173` | Comma-separated allowed origins |
+| `JWT_EXPIRES_IN` | no | `7d` | Token lifetime |
+| `APP_TIMEZONE` | no | `Asia/Kolkata` | Where a calendar day starts for reports |
+| `AI_PROVIDER` | no | `mock` | `mock` \| `gemini` |
+| `GEMINI_API_KEY` | if `gemini` | — | Google AI Studio key |
+| `AI_MODEL` | no | `gemini-2.5-flash` | Model used for extraction and chat |
+| `AI_MAX_IMAGE_MB` | no | `5` | Upload size cap |
+| `CLOUDINARY_*` | no | — | Image storage; extraction works without it |
+| `LOG_LEVEL` | no | `info` | `silent` … `trace` |
+| `LOG_PRETTY` | no | `false` | Human-readable logs instead of JSON |
+
+---
+
+## Error handling
+
+Every non-2xx response has the same shape, without exception:
+
+```json
+{
+  "error": {
+    "code": "ENTRY_NOT_FOUND",
+    "message": "Food entry not found.",
+    "details": null
+  }
+}
+```
+
+`code` is a stable machine-readable value from a
+[shared enum](shared/src/errors.ts), so the client branches on it rather than
+matching English prose. `details` carries per-field messages for
+`VALIDATION_ERROR`, which the client maps straight onto form inputs.
+
+Every response also carries an **`X-Request-Id`** header, and every log line
+emitted while serving that request carries the same id — so a report of "it
+failed at 14:02" leads directly to the relevant logs.
+
+**Cross-user access returns 404, not 403.** A 403 would confirm the record
+exists and leak the id space, so a record you do not own is indistinguishable
+from one that does not exist.
+
+---
+
+## Testing
+
+```bash
+npm test
+```
+
+- **Server** — Vitest, with Supertest driving the Express app in-process.
+  Integration tests run against a real Postgres in a rolled-back transaction:
+  no mocked ORM, and no SQLite-versus-Postgres behaviour gap.
+- **Client** — Vitest with Testing Library and jsdom.
+
+The AI provider is the one dependency that is stubbed.
+
+---
+
+## Current state
+
+Phase 0 of [the plan](docs/IMPLEMENTATION_PLAN.md) is complete. Concretely:
+
+**Working now**
+- npm workspaces, strict TypeScript, one ESLint and Prettier config for the repo
+- Environment validated at boot; `process.env` is read in exactly one file
+- Structured JSON logging with request-id correlation
+- The single error envelope, the `AppError` hierarchy, and a 404 handler
+- `GET /api/v1/health`, reporting Postgres reachability
+- Postgres connection through Drizzle, including the Supabase pooler handling
+- 37 tests passing (28 server, 9 client)
+
+**Not yet migrated**
+- Entries, goals, auth, reports and chat still run on Mongoose. They are mounted
+  only when `MONGODB_URI` is set, so the server boots without MongoDB. Phase 2
+  moves them to Postgres and deletes the Mongo code.
+- AI extraction and chat still call local Ollama models. Phases 5 and 6 replace
+  them with Gemini plus an offline mock provider.
+
+---
+
+## Assumptions and non-goals
+
+- **Bulk PDF import is not implemented.** It is the one bonus feature that is
+  out of scope; the other two (conversational chat, multi-user) are in.
+- **Micronutrients use a fixed 12-key catalog** rather than free-form keys.
+  Free-form keys make the micronutrient report meaningless, because `sodium_mg`,
+  `sodium` and `Sodium` become three rows that never sum.
+- **Report days are bucketed in an explicit timezone**, not UTC. Grouping by UTC
+  misfiles late-evening meals into the following day.
+- **AI output is always a draft.** Extraction never writes a food entry; the
+  values pre-fill an editable form and the user saves explicitly.

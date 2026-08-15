@@ -1,0 +1,32 @@
+# Local Postgres, so the project can be run end to end without a Supabase
+# account:
+#
+#   docker compose up -d db
+#
+# The credentials below match the DATABASE_URL default in .env.example, so with
+# Docker running the app needs no database configuration at all.
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: healthify-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: healthify
+      POSTGRES_PASSWORD: healthify
+      POSTGRES_DB: healthify
+    ports:
+      # Overridable because a machine that already runs Postgres will refuse to
+      # bind 5432. Set POSTGRES_PORT in .env and match it in DATABASE_URL.
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - healthify-db-data:/var/lib/postgresql/data
+    healthcheck:
+      # Lets `docker compose up --wait` block until the database actually
+      # accepts connections, rather than merely until the container starts.
+      test: ["CMD-SHELL", "pg_isready -U healthify -d healthify"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  healthify-db-data:

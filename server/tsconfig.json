@@ -1,0 +1,21 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "types": ["node"],
+    /* tsc only typechecks here — tsup produces the build — so there is no
+       rootDir/outDir, which lets tests and config files join the same program. */
+    "noEmit": true,
+
+    /* `shared` ships TypeScript source rather than a build artefact, so there is
+       no compile step to run before the API can typecheck. tsx resolves it at
+       dev time and tsup inlines it at build time; this mapping is what lets tsc
+       see through the workspace symlink to the source. */
+    "paths": {
+      "@healthify/shared": ["../shared/src/index.ts"]
+    }
+  },
+  "include": ["src/**/*", "tests/**/*", "*.config.ts"],
+  "exclude": ["node_modules", "dist"]
+}
