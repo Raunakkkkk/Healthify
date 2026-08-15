@@ -554,7 +554,7 @@ Backend → Render or Railway, `DATABASE_URL` → Supabase, migrations on releas
 - [x] **Phase 3** — Goals API *(absorbed into Phase 2 — the cutover had to be atomic, and it carried the goal and auth hardening with it; see §13.1)*
 - [x] **Phase 4** — Reports, rewritten *(complete — 31 report integration tests, and the client half of the timezone bug fixed; see §13.1)*
 - [x] **Phase 5** — AI image extraction on Gemini *(complete — mock provider is the default; 68 new tests; see §13.2)*
-- [ ] **Phase 6** — Chat assistant on Gemini
+- [x] **Phase 6** — Chat assistant on Gemini *(complete — hand-written tool loop, offline mock default, 26 tests; see §13.3)*
 - [ ] **Phase 7** — Frontend quality pass
 - [ ] **Phase 8** — Test suite & quality sweep
 - [ ] **Phase 9** — Documentation ← **submission gate**
@@ -656,6 +656,36 @@ CVEs; caught by `npm audit` before any code was written against it, and pinned
 to ^0.35.3. `multer` went to 2.x at the same time, clearing the last deprecated
 dependency. `npm audit` is back to 4 moderate, all dev-only `esbuild` via
 `drizzle-kit`.
+
+### 13.3 What Phase 6 found
+
+**The framework question resolved to "no framework."** The plan left it open
+whether to port LangGraph to Gemini or write the loop by hand. LangChain was
+already removed in Phase 2, and the graph was a hundred lines of indirection
+around five: ask, check for tool calls, run them, feed the results back, repeat.
+It is hand-written, and the iteration cap, the termination condition and the
+error handling are consequently visible in one file and testable.
+
+**A bug that would have shipped a silent stream.** The SSE route tracked client
+disconnects with `req.on("close")`. On a request whose body has already been
+parsed, that fires immediately — the request *stream* is finished — so the
+handler marked the client as gone before writing the first event and suppressed
+every one of them. The turn ran, the tools executed, the transcript persisted,
+and the browser received nothing. Found because the route test asserted on the
+events rather than only on the status code; fixed by listening on `res` instead.
+
+**Testing SSE needed a real socket.** Supertest has no parser for
+`text/event-stream` and silently discards the body, so `response.text` came back
+empty and the first attempt looked like a test bug rather than the route bug it
+was masking. The chat suite listens on an ephemeral port and reads the stream
+with `fetch`, which is also the more faithful test — asserting on a streaming
+protocol through a buffering client proves less than it appears to.
+
+**The mock is a real assistant.** It reads the message with keyword rules and
+calls the actual tools through the actual dispatcher, so the tool layer,
+validation, ownership scoping and persistence are exercised identically to the
+Gemini path. A canned-response stub would have left all of that untested and
+made the demo dishonest.
 
 One judgement call worth recording: an **unknown top-level key** in a model's
 reply is logged and dropped, not fatal. Fields are mapped by an explicit

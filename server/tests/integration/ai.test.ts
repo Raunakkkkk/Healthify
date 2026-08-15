@@ -378,15 +378,4 @@ describe("upload isolation", () => {
   });
 });
 
-describe("chat during its own migration", () => {
-  it("reports chat as unavailable without implying extraction is broken", async () => {
-    const response = await request(app)
-      .post(`${API_PREFIX}/ai/chat`)
-      .set("Authorization", `Bearer ${alice.token}`)
-      .send({ message: "what did I eat today?" });
-
-    expect(response.status).toBe(503);
-    expect(response.body.error.code).toBe("AI_UNAVAILABLE");
-    expect(response.body.error.message).toMatch(/image extraction.*unaffected/is);
-  });
-});
+// Chat now works and is covered in full by `chat.test.ts`.

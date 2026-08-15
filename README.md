@@ -4,11 +4,11 @@ A personal calorie and nutrition tracker. Log meals, set health goals, visualise
 macro and micronutrient trends, extract nutrition from a photo of a plate or a
 nutrition label using AI, and do all of it through a conversational assistant.
 
-> **Status: migration in progress.** This codebase is being moved from MongoDB
-> to Postgres and from local Ollama models to Google Gemini, phase by phase, as
-> laid out in [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
-> Everything except the two AI features runs today. See
-> [Current state](#current-state) for exactly what does and does not.
+> **Status:** every feature described below runs today, against Postgres, and
+> works with no API key — both AI features default to offline providers. The
+> migration from MongoDB and local Ollama models is complete; the phase-by-phase
+> record is in [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
+> See [Current state](#current-state) for what remains.
 
 ---
 
@@ -336,6 +336,114 @@ into looking manual.
 
 ---
 
+## The chat assistant
+
+Ask about your intake or log a meal in plain language. The assistant can log an
+entry, look up what you ate, delete an entry, read and change your goal, and
+summarise a range — six tools, and nothing else.
+
+### It is one loop, and this repository owns it
+
+The previous version used LangGraph over a local Ollama model. The graph was a
+hundred lines of indirection around what is, in substance, five lines:
+
+```
+ask the model → did it call tools? → run them → give it the results → ask again
+```
+
+Owning the loop means the termination condition, the iteration cap and the error
+handling are visible in one file and testable, rather than being properties of a
+dependency.
+
+```
+POST /ai/chat  (SSE)
+  │
+  ├─ persist the user's message          ← before any model runs
+  │
+  ├─ provider.respond(…)                 ← gemini.ts | mock.ts
+  │    └─ loop, max 6 iterations
+  │         model returns functionCalls?
+  │            ├─ yes → dispatcher.executeTool(…) → service → database
+  │            │         └─ result fed back to the model
+  │            └─ no  → prose
+  │
+  └─ persist the assistant's reply + every tool call it made
+```
+
+**The cap matters.** A model that keeps calling tools without concluding would
+otherwise run until something else stopped it — a timeout, a bill, or nothing.
+Six is comfortably more than a real request needs (log a meal, check the goal,
+summarise: three). Hitting it is not an error: the model is told it has run out
+of steps and asked to answer with what it already has.
+
+### Tools are adapters, not logic
+
+Every tool calls the **same service the REST layer calls**, and its arguments are
+validated by the **same shared Zod schemas** — `create_food_entry` is built from
+the REST create schema with `.omit()` rather than redeclared, so the two cannot
+drift. A rule like "calories cannot exceed 5000" is written once and enforced
+identically whether the request arrives as JSON from the form or as a tool call
+from a model.
+
+If a tool ever contains a business rule, that is a bug: it means chat and HTTP
+can now disagree about what is allowed.
+
+Two consequences worth stating:
+
+- **A model's function call is untrusted input**, exactly like a request body,
+  and arguably less trustworthy since it was generated rather than typed.
+- **`userId` is not a tool parameter and no schema accepts one.** It is closed
+  over by the caller, so no amount of prompting can make the assistant read or
+  write another user's data. The branded `UserId` type means an unscoped service
+  call would not compile.
+
+`dispatcher.ts` has no SDK import at all — it takes a tool name and a bag of
+arguments — so the entire tool surface is tested without a network call or an
+API key.
+
+### Failure is a message, not an exception
+
+A model that omits a required argument, or invents a tool name, gets a
+correctable error back and another turn:
+
+```
+Invalid arguments for create_food_entry. calories: Required
+There is no tool called "delete_all_entries". Available tools: create_food_entry, …
+```
+
+Throwing would end the turn with a failure the user cannot act on. Only the
+model sees these strings, so they are written for a model.
+
+### It works with no API key
+
+`AI_PROVIDER=mock` is the default here too, and the mock assistant is **not a
+canned-response stub**: it reads the message with keyword rules, calls the real
+tools through the real dispatcher, and answers from what they actually return.
+Logging a meal in chat genuinely writes an entry; asking about the week genuinely
+reads it back. The tool layer, validation, ownership scoping, persistence and UI
+are all exercised identically to the Gemini path — only the thing choosing which
+tool to call differs. What it obviously cannot do is understand language, and it
+says so rather than pretending.
+
+### Streaming
+
+SSE, not WebSockets: the traffic is one-way and server-to-client over ordinary
+HTTP, so a second protocol and a connection lifecycle would buy nothing. The
+stream always terminates with `done` or `error`, never silence, so the client
+never has to guess whether a turn is still running.
+
+The client reads it with `fetch` rather than `EventSource`, which cannot issue a
+POST and cannot set an `Authorization` header — the latter would force the token
+into the query string, where it would land in server logs and browser history.
+
+Tool calls are surfaced as cards as they happen, using the tool's **real result**
+rather than the model's description of it. An assistant that writes to your data
+should not do so invisibly. And a meal logged in chat invalidates the same query
+keys as the entry form, so the dashboard updates live — chat is a second way into
+the application, not a second application.
+
+---
+
 ## Testing
 
 ```bash
@@ -400,13 +508,16 @@ Phases 0 through 4 of [the plan](docs/IMPLEMENTATION_PLAN.md) are complete.
   provider that is the default — so the feature works with no API key and
   nothing to install. Uploads are decoded, re-encoded and stripped of EXIF
   before a model sees them (see [Images and AI](#images-and-ai))
-- 239 tests passing: 123 unit (12 shared, 87 server, 24 client) and 116
+- **A conversational assistant** that logs meals and answers questions about
+  intake, through six tools that call the same services the REST layer uses
+  (see [The chat assistant](#the-chat-assistant))
+- 264 tests passing: 123 unit (12 shared, 87 server, 24 client) and 141
   integration. The client suite runs a second time under a timezone west of UTC
 
-**Not yet migrated**
-- The chat assistant returns `AI_UNAVAILABLE` (503). It ran on locally hosted
-  Ollama models against MongoDB; Phase 6 rebuilds it on Gemini. Chat history is
-  already served from Postgres.
+**Not yet done**
+- Bulk PDF import, the one bonus feature deliberately out of scope.
+- Deployment. The application runs locally against Docker or Supabase; nothing
+  is hosted yet.
 
 ---
 

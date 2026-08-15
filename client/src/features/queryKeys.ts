@@ -28,6 +28,10 @@ export const queryKeys = {
     micros: (from: string, to: string) => ["reports", "micros", from, to] as const,
     goalComparison: (from: string, to: string) => ["reports", "goals", from, to] as const,
   },
+  chat: {
+    all: ["chat"] as const,
+    history: ["chat", "history"] as const,
+  },
   auth: {
     me: ["auth", "me"] as const,
   },

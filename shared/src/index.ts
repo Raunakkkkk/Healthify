@@ -6,6 +6,7 @@
  */
 export * from "./ai.js";
 export * from "./auth.js";
+export * from "./chat.js";
 export * from "./entries.js";
 export * from "./errors.js";
 export * from "./goals.js";

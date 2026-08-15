@@ -4,6 +4,7 @@ import { useAuthStore } from "@/store/authStore";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import Sidebar from "./Sidebar";
 import Header from "./Header";
+import ChatFab from "@/components/chat/ChatFab";
 
 export default function Layout() {
   const user = useAuthStore((s) => s.user);
@@ -25,6 +26,8 @@ export default function Layout() {
             <Outlet />
           </main>
         </div>
+        {/* Mounted here, not per page, so a turn survives navigation. */}
+        <ChatFab />
       </div>
     </TooltipProvider>
   );

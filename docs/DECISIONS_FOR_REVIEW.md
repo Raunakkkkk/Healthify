@@ -121,16 +121,58 @@ direction, and it deserves a second opinion.
 
 ---
 
-## 🟢 6. Chat and image-upload UI removed for now — image upload is back
+## 🟢 16. The SSE stream was silently suppressed, and a test caught it
+
+The chat route tracked client disconnects with `req.on("close")`. For a request
+whose JSON body has already been parsed, that event fires immediately — the
+request stream is finished — so the handler decided the client had gone before
+writing the first event, and suppressed all of them.
+
+The failure mode is the nasty kind: the turn ran, the tools executed, the
+transcript persisted correctly, and the browser received an empty stream. Every
+server-side assertion would have passed. It was caught only because the route
+test asserted on the *events*, and it initially looked like a test bug —
+supertest silently discards a `text/event-stream` body, which sent the first
+investigation in the wrong direction.
+
+Worth knowing for Phase 7 onward: `res.on("close")` is the correct hook, and
+SSE cannot be tested through a buffering HTTP client.
+
+---
+
+## 🟡 17. The chat assistant's tool set is deliberately small
+
+Six tools: log an entry, list entries, delete an entry, read the goal, update
+the goal, summarise a range. Notably absent — creating or deleting *goals*,
+editing an existing entry, and anything touching the user's account.
+
+The reasoning is blast radius: an assistant that can call everything is an
+assistant whose mistakes can reach everything, and these six cover the tasks the
+assignment demonstrates. Adding one is a small change (a definition plus a
+dispatcher case plus a test), so this is easy to revisit — but it should be a
+decision rather than a default.
+
+`update_goal` is the one that gives me most pause. It is guarded in the prompt
+("never adjust a goal to make their intake look better") and requires an
+explicit request, but a prompt is not an enforcement mechanism. Consider whether
+goal changes should be confirmed in the UI before they apply.
+
+---
+
+## 🟢 6. Chat and image-upload UI removed for now — both are back
 
 Their endpoints returned `AI_UNAVAILABLE` (503) during the migration, so the
 components could only have shown an error. `ChatFab`, `ChatPanel`,
 `useNutriChat` and `ImageUpload` were deleted.
 
-**`ImageUpload` is back** as of Phase 5, rebuilt against the provider interface,
-and works with no API key because the offline mock provider is the default.
-`ChatFab`/`ChatPanel` return in Phase 6. Chat *history* has been on Postgres and
-served normally throughout.
+**Both are back.** `ImageUpload` returned in Phase 5 and `ChatFab`/`ChatPanel`
+in Phase 6, rebuilt against the provider interfaces, and both work with no API
+key because the offline providers are the default. Chat *history* has been on
+Postgres and served normally throughout.
+
+`useNutriChat` was not restored under that name — the replacement is
+`useChatHistory` (server state, in the query cache) plus `useSendMessage` (the
+in-flight stream, in component state), which is the split the plan called for.
 
 ---
 
