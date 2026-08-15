@@ -31,5 +31,8 @@ export default defineConfig({
     // other's rows, but running files serially keeps failures easy to read and
     // avoids contention on the same tables.
     fileParallelism: false,
+    // The API suites commit rather than roll back, so the users they register
+    // survive the run. This removes them.
+    globalSetup: ["./tests/integration/teardown.ts"],
   },
 });

@@ -40,6 +40,9 @@ export default defineConfig({
       AI_PROVIDER: "mock",
     },
     fileParallelism: false,
+    // The API suites commit rather than roll back, so the users they register
+    // survive the run. This removes them.
+    globalSetup: ["./tests/integration/teardown.ts"],
     coverage: {
       enabled: true,
       provider: "v8",

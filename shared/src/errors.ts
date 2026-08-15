@@ -13,9 +13,8 @@
  * `INVALID_PAGINATION` were superseded by schema validation, which reports the
  * offending field instead of a single opaque message, and `FORBIDDEN` by the
  * decision to answer 404 for another user's resource rather than confirm it
- * exists. They stay in the map because a client may still be branching on them
- * and because removing a code is a breaking change to the API's contract; the
- * unused `AppError` subclasses that produced them were deleted in Phase 8.
+ * exists. They stay in the map because removing a code is a breaking change to
+ * the API's contract.
  */
 export const ERROR_STATUS = {
   VALIDATION_ERROR: 422,

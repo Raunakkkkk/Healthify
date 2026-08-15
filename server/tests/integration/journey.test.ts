@@ -20,7 +20,7 @@ import { closeTestDb } from "./helpers.js";
  *
  * The timezone is pinned to a zone well ahead of UTC. A late-evening meal there
  * is already "tomorrow" in UTC, so a report that quietly buckets in UTC files
- * it on the wrong day and the totals below do not add up — this is defect 3.1
+ * it on the wrong day and the totals below do not add up — timezone bucketing
  * asserted from the outside, through the same requests the browser makes.
  */
 

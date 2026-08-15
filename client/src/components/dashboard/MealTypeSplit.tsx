@@ -8,8 +8,7 @@ import type { MacroTotals, MealType } from "@/types";
  * Where today's calories came from.
  *
  * `byMealType` was already in the dashboard response and already being
- * discarded — the same thing Phase 4 found with the goal comparison's `daily`
- * array. The request was being paid for either way.
+ * discarded. The request was being paid for either way.
  *
  * A donut is the right chart here and almost nowhere else: there are exactly
  * four categories, they are mutually exclusive, and they sum to a whole the

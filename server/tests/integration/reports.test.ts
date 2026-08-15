@@ -115,7 +115,7 @@ afterAll(async () => {
   await closeTestDb();
 });
 
-describe("timezone bucketing — the regression test for defect 3.1", () => {
+describe("timezone bucketing", () => {
   /*
     One fixed pair of instants, read through three zones.
 
@@ -383,7 +383,7 @@ describe("micronutrients", () => {
     expect(calcium.label).toBeTruthy();
   });
 
-  it("divides by the real range length — the regression test for defect 3.2", async () => {
+  it("divides by the real range length, not a fixed week", async () => {
     // 900 mg of sodium over a 30-day range is 30 mg/day. The previous
     // implementation divided by a hard-coded 7 and would answer 128.57.
     const response = await as(actor).get(
@@ -433,7 +433,7 @@ describe("goal comparison", () => {
     expect(response.body.daily.every((row: { target: unknown }) => row.target === null)).toBe(true);
   });
 
-  it("resolves the goal per day — the regression test for defect 3.3", async () => {
+  it("resolves the goal that applied on each individual day", async () => {
     // Two consecutive goals inside one range. A single "currently active goal"
     // would compare every day against 2500; the correct answer changes at the
     // boundary.

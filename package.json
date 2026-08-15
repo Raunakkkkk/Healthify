@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Healthify AI — personal calorie and nutrition tracker with AI-powered extraction",
+  "description": "Healthify AI \u2014 personal calorie and nutrition tracker with AI-powered extraction",
   "engines": {
     "node": ">=20"
   },
@@ -26,6 +26,7 @@
     "test": "npm run test --workspaces --if-present",
     "test:tz": "npm run test:tz --workspace client",
     "test:integration": "npm run test:integration --workspace server",
+    "coverage": "npm run coverage --workspace server",
     "db:generate": "npm run db:generate --workspace server",
     "db:migrate": "npm run db:migrate --workspace server",
     "db:seed": "npm run db:seed --workspace server",

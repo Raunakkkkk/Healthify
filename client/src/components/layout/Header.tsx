@@ -42,8 +42,6 @@ export default function Header({ onMobileMenuToggle }: HeaderProps) {
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-emerald-400 text-primary-foreground shadow-sm">
             <Salad className="h-5 w-5" aria-hidden />
           </div>
-          {/* The project settled on "Healthify AI" in Phase 0; the header was
-              the last place still saying "NutriTrack". */}
           <span className="truncate font-display text-lg font-bold tracking-tight">
             Healthify<span className="text-primary"> AI</span>
           </span>

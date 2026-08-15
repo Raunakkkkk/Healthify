@@ -185,7 +185,7 @@ describe("errorHandler", () => {
  * reload. Importing `GoalOverlapError` from the outer scope instead produces
  * two distinct `AppError` classes, `instanceof` returns false, and a deliberate
  * 409 is reported as an unexpected 500 — which is precisely the dual-instance
- * failure Zod caused in Phase 0 (decisions §8), reproduced here by the test
+ * failure a duplicated Zod install once caused here, reproduced by the test
  * technique rather than by the packaging. Production loads one graph, so the
  * hazard is the test's, not the application's.
  */

@@ -478,13 +478,11 @@ describe("cross-user isolation", () => {
   });
 });
 
-// Extraction now works and is covered in full by `ai.test.ts`. What remains
-// here is chat, which is still being rebuilt in Phase 6.
+// Extraction is covered in full by `ai.test.ts`, and the chat turn itself by
+// `chat.test.ts`. What is asserted here is only the history endpoint's paging.
 describe("chat history pagination", () => {
-  // Named for the migration window when the AI endpoints returned 503 and this
-  // was the one that still worked. The migration ended in Phase 6; the test is
-  // kept because paginating an empty collection is a real edge — `totalPages`
-  // must be 1, not 0, or the client renders "page 1 of 0".
+  // Paginating an empty collection is a real edge: `totalPages` must be 1, not
+  // 0, or the client renders "page 1 of 0".
   it("serves an empty first page rather than reporting zero pages", async () => {
     const response = await as(alice).get("/ai/chat/history");
 

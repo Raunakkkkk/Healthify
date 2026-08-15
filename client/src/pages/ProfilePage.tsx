@@ -32,7 +32,7 @@ function Detail({ icon: Icon, label, value }: { icon: typeof User; label: string
  * `/user/*` endpoints. Neither is an assignment requirement, and both add
  * account-security surface (re-authentication, email-change verification,
  * session invalidation on password change) that would need doing properly
- * rather than partially. Dropped deliberately — see docs/DECISIONS_FOR_REVIEW.md.
+ * rather than partially. Dropped deliberately; see the README's trade-offs.
  */
 export default function ProfilePage() {
   const navigate = useNavigate();
