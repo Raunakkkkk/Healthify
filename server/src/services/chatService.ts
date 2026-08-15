@@ -126,9 +126,14 @@ export async function runChatTurn(options: ChatTurnOptions): Promise<void> {
       metadata: { toolCalls, failed: true },
     });
 
+    // `INTERNAL_ERROR`, not `AI_UNAVAILABLE`. Anything in the turn can land
+    // here — a tool bug, a failed write, a malformed model reply — and naming
+    // the provider blames a component that may be working perfectly. The
+    // client renders the message and ignores the code, so the code exists for
+    // whoever reads the logs, which is exactly who is misled by a wrong one.
     emit({
       type: "error",
-      code: "AI_UNAVAILABLE",
+      code: "INTERNAL_ERROR",
       message: "Something went wrong while answering that. Please try again.",
     });
     emit({ type: "done", message: toChatMessageDto(saved) });

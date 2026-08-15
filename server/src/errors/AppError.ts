@@ -40,18 +40,6 @@ export class ValidationError extends AppError {
   }
 }
 
-export class InvalidDateRangeError extends AppError {
-  constructor(message = "`from` must be on or before `to`.") {
-    super("INVALID_DATE_RANGE", message);
-  }
-}
-
-export class InvalidPaginationError extends AppError {
-  constructor(message = "Invalid pagination parameters.") {
-    super("INVALID_PAGINATION", message);
-  }
-}
-
 // --- resources ----------------------------------------------------------------
 
 /**
@@ -111,23 +99,11 @@ export class AiExtractionFailedError extends AppError {
   }
 }
 
-export class AiUnavailableError extends AppError {
-  constructor(message = "The AI provider is not configured.") {
-    super("AI_UNAVAILABLE", message);
-  }
-}
-
 // --- auth ---------------------------------------------------------------------
 
 export class UnauthorizedError extends AppError {
   constructor(message = "Authentication required.") {
     super("UNAUTHORIZED", message);
-  }
-}
-
-export class ForbiddenError extends AppError {
-  constructor(message = "You do not have permission to perform this action.") {
-    super("FORBIDDEN", message);
   }
 }
 

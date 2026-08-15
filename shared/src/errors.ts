@@ -6,7 +6,17 @@
  * could only tell errors apart by string-matching English prose.
  */
 
-/** Every error the API can return, mapped to the HTTP status it is sent with. */
+/**
+ * Every error the API can return, mapped to the HTTP status it is sent with.
+ *
+ * A handful of these have no thrower today — `INVALID_DATE_RANGE` and
+ * `INVALID_PAGINATION` were superseded by schema validation, which reports the
+ * offending field instead of a single opaque message, and `FORBIDDEN` by the
+ * decision to answer 404 for another user's resource rather than confirm it
+ * exists. They stay in the map because a client may still be branching on them
+ * and because removing a code is a breaking change to the API's contract; the
+ * unused `AppError` subclasses that produced them were deleted in Phase 8.
+ */
 export const ERROR_STATUS = {
   VALIDATION_ERROR: 422,
   INVALID_DATE_RANGE: 400,

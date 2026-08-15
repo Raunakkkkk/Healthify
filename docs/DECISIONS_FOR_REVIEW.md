@@ -215,6 +215,55 @@ handler only runs when a token was actually sent.
 
 ---
 
+## 🟡 21. `TRUST_PROXY` is a required decision before deployment
+
+Found by a warning while testing the rate limiter, and it is the one item here
+that will bite in production rather than in review.
+
+`req.ip` is what the login limiter counts against. Behind a reverse proxy —
+Render, Railway, Fly, any load balancer — Express reports the *proxy's* address
+for every request unless told otherwise, so all users share one bucket and
+twenty bad passwords from one attacker lock out everybody. Setting `trust proxy`
+unconditionally is worse: with no proxy in front, any client can send
+`X-Forwarded-For` and get a fresh budget per request, which removes the limiter
+entirely.
+
+Neither default is safe in the other's deployment, so it is an explicit
+variable, `TRUST_PROXY`, defaulting to **0**. Whoever deploys must set it to 1.
+Flagged here so that decision is not discovered by an incident.
+
+---
+
+## 🟢 22. Four error classes deleted, their codes kept
+
+`InvalidDateRangeError`, `InvalidPaginationError`, `ForbiddenError` and
+`AiUnavailableError` were never constructed anywhere. The first two were
+superseded by schema validation, which reports the offending field rather than
+one opaque message; `ForbiddenError` by the decision to answer 404 for another
+user's resource rather than confirm it exists; `AiUnavailableError` by nothing —
+it was written and never used.
+
+The classes are gone. The **codes stay** in `ERROR_STATUS`, because removing one
+is a breaking change to the API's contract and a client may still branch on it.
+Recorded because deleting an error type looks like removing a capability, and it
+is worth being able to point at the reason.
+
+---
+
+## 🟡 23. A comment promised a test that did not exist
+
+`routes/auth.ts` stated that the login rate limiter was "covered by a dedicated
+test that enables it explicitly". It was not, and `skip: () => isTest` meant the
+limiter had never executed in any suite.
+
+Raised not for the fix — the test exists now — but because it is the failure a
+reviewer cannot see. Every other claim in this codebase's comments is the kind
+of thing that gets believed rather than checked, and this one happened to be
+checkable. Worth a sweep if anyone has the appetite: a comment asserting that
+something is tested is a claim, and claims should be verifiable.
+
+---
+
 ## 🟢 6. Chat and image-upload UI removed for now — both are back
 
 Their endpoints returned `AI_UNAVAILABLE` (503) during the migration, so the

@@ -1,7 +1,7 @@
 import express, { type Express } from "express";
 import cors from "cors";
 import helmet from "helmet";
-import { corsOrigins } from "./config/env.js";
+import { corsOrigins, env } from "./config/env.js";
 import { requestContextMiddleware } from "./middleware/requestContext.js";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler.js";
 import { healthRouter } from "./routes/health.js";
@@ -19,6 +19,18 @@ export const API_PREFIX = "/api/v1";
  */
 export function createApp(): Express {
   const app = express();
+
+  /*
+    Whether `req.ip` may be read from `X-Forwarded-For`, and how far.
+
+    This is what the login rate limiter counts against, so getting it wrong
+    breaks the limiter in one of two directions: left off behind a proxy, every
+    request appears to come from the proxy and one attacker's twenty guesses
+    lock out every user; turned on with no proxy, a client sets the header
+    itself and gets a fresh budget per request. `TRUST_PROXY` defaults to 0 —
+    correct locally, and an explicit decision anywhere else.
+  */
+  app.set("trust proxy", env.TRUST_PROXY);
 
   // First, so that everything logged during a request — including failures in
   // the middleware below — carries the id the caller sees in the response.

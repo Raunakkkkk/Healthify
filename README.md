@@ -190,6 +190,7 @@ than failing later inside a request. Full annotations are in
 | `PORT` | no | `5000` | API port |
 | `NODE_ENV` | no | `development` | `development` \| `test` \| `production` |
 | `CORS_ORIGINS` | no | `http://localhost:5173` | Comma-separated allowed origins |
+| `TRUST_PROXY` | no | `0` | Reverse proxies in front of the API. Decides whether `X-Forwarded-For` is trusted when the rate limiter reads the client IP — `1` behind a single proxy, `0` otherwise |
 | `JWT_EXPIRES_IN` | no | `7d` | Token lifetime |
 | `APP_TIMEZONE` | no | `Asia/Kolkata` | Where a calendar day starts for reports |
 | `AI_PROVIDER` | no | `mock` | `mock` \| `gemini` |
@@ -503,7 +504,11 @@ identically.
 npm test                  # unit — fast, no database required
 npm run test:tz           # the client suite again, west of UTC
 npm run test:integration  # needs docker compose up -d db && npm run db:migrate
+npm run coverage          # both server suites, one report (needs a database)
 ```
+
+**379 tests.** 214 unit — 12 shared, 113 server, 89 client — and 165
+integration, plus the client suite re-run under a timezone west of UTC.
 
 - **Unit** — Vitest across all three workspaces. Supertest drives the Express
   app in-process, so route and error-envelope behaviour is covered without a
@@ -513,8 +518,33 @@ npm run test:integration  # needs docker compose up -d db && npm run db:migrate
   the subjects are check constraints, an `EXCLUDE` constraint and cascade
   behaviour, none of which exist outside a real Postgres, so testing them
   against a fake would prove nothing.
+- **The journey test** runs one user's whole first session in order — register,
+  set a goal, log breakfast, log a late dinner, read every report, correct an
+  entry, delete one, sign in again. Every other suite is organised by endpoint,
+  which finds bugs but cannot notice that the *sequence* is broken.
 
 The AI provider is the one dependency that is stubbed.
+
+### Coverage
+
+`npm run coverage` runs both server suites into one report: **88% of statements,
+82% of branches**.
+
+It is one report on purpose. Either suite alone is misleading in the opposite
+direction — the unit config points `DATABASE_URL` at a closed port, so anything
+behind a query looks dead, while the integration config has a real database, so
+every branch that only fires *without* one (the degraded health probe, the
+unconfigured-Cloudinary path) looks dead instead. Reading one number and calling
+it coverage is how a gap gets closed on paper.
+
+What is not covered, and why:
+
+| Uncovered | Reason |
+|---|---|
+| `ai/gemini.ts`, `ai/chat/gemini.ts` | Reached only with a real `GEMINI_API_KEY`. Everything around them — prompt assembly, response parsing, schema validation, the tool dispatcher — is tested separately, so the untested part is the SDK call itself |
+| `ai/prompts.ts`, `ai/chat/prompt.ts` | Prompt text, built only on the Gemini path |
+| `index.ts`, `db/migrate.ts`, `db/seed.ts` | Entry points and scripts. Excluded from the report rather than left to drag the number down — a test asserting `app.listen` was called proves nothing |
+| `db/schema/**` | Table declarations. Their constraints *are* tested, by 30 integration tests that assert each violated constraint by name, but the tool sees unexecuted declarations |
 
 ### Data model
 
@@ -536,7 +566,7 @@ test cannot pass because some unrelated error was thrown.
 
 ## Current state
 
-Phases 0 through 7 of [the plan](docs/IMPLEMENTATION_PLAN.md) are complete.
+Phases 0 through 8 of [the plan](docs/IMPLEMENTATION_PLAN.md) are complete.
 
 **Working now**
 - npm workspaces, strict TypeScript, one ESLint and Prettier config for the repo
@@ -570,8 +600,9 @@ Phases 0 through 7 of [the plan](docs/IMPLEMENTATION_PLAN.md) are complete.
 - **Session expiry handled once**, clearing the auth state *and* the query cache
   before redirecting, so the next person to sign in on a shared browser cannot
   see the previous user's meals
-- 329 tests passing: 188 unit (12 shared, 87 server, 89 client) and 141
-  integration. The client suite runs a second time under a timezone west of UTC
+- 379 tests passing: 214 unit (12 shared, 113 server, 89 client) and 165
+  integration, at 88% statement coverage across the server. The client suite
+  runs a second time under a timezone west of UTC
 
 **Not yet done**
 - Bulk PDF import, the one bonus feature deliberately out of scope.

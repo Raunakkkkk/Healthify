@@ -363,6 +363,50 @@ describe("goals", () => {
 
     expect(response.status).toBe(422);
   });
+
+  it("rejects an edit that would make two goals overlap", async () => {
+    // Creating an overlap was covered; editing one *into* an overlap was not,
+    // and it is the likelier mistake — the user is extending a goal they can
+    // see, not adding one they forgot about.
+    const actor = await registerActor();
+
+    await as(actor)
+      .post("/goals")
+      .send({ dailyCalories: 2400, startDate: "2026-01-01", endDate: "2026-03-31" });
+    const second = await as(actor)
+      .post("/goals")
+      .send({ dailyCalories: 2600, startDate: "2026-04-01", endDate: "2026-06-30" });
+
+    // Pull the second goal's start back over the first goal's range.
+    const response = await as(actor)
+      .patch(`/goals/${second.body.id}`)
+      .send({ startDate: "2026-02-01" });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error.code).toBe("GOAL_OVERLAP");
+
+    // And the edit did not partially apply — the constraint is in the database,
+    // so a rejected update leaves the row exactly as it was.
+    const unchanged = await as(actor).get("/goals/active?date=2026-05-01");
+    expect(unchanged.body.startDate).toBe("2026-04-01");
+  });
+
+  it("updates a goal in place when the new range is clear", async () => {
+    const actor = await registerActor();
+    const created = await as(actor)
+      .post("/goals")
+      .send({ dailyCalories: 2400, startDate: "2026-01-01" });
+
+    const response = await as(actor)
+      .patch(`/goals/${created.body.id}`)
+      .send({ dailyCalories: 2700 });
+
+    expect(response.status).toBe(200);
+    expect(response.body.dailyCalories).toBe(2700);
+    // Untouched fields survive a partial update rather than reverting to a
+    // default — the difference between PATCH and PUT, asserted.
+    expect(response.body.startDate).toBe("2026-01-01");
+  });
 });
 
 /**
@@ -436,12 +480,17 @@ describe("cross-user isolation", () => {
 
 // Extraction now works and is covered in full by `ai.test.ts`. What remains
 // here is chat, which is still being rebuilt in Phase 6.
-describe("ai endpoints during migration", () => {
-  it("still serves paginated chat history", async () => {
+describe("chat history pagination", () => {
+  // Named for the migration window when the AI endpoints returned 503 and this
+  // was the one that still worked. The migration ended in Phase 6; the test is
+  // kept because paginating an empty collection is a real edge — `totalPages`
+  // must be 1, not 0, or the client renders "page 1 of 0".
+  it("serves an empty first page rather than reporting zero pages", async () => {
     const response = await as(alice).get("/ai/chat/history");
 
     expect(response.status).toBe(200);
     expect(response.body.items).toEqual([]);
     expect(response.body.totalPages).toBe(1);
+    expect(response.body.total).toBe(0);
   });
 });

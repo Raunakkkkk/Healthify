@@ -26,8 +26,12 @@ const authLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   // The suite registers a fresh user per test to prove isolation, which would
-  // otherwise trip the limiter and produce failures unrelated to the code. The
-  // limiter itself is covered by a dedicated test that enables it explicitly.
+  // otherwise trip the limiter and produce failures unrelated to the code.
+  // `tests/integration/rateLimit.test.ts` loads the app with `isTest` forced
+  // false so the real limiter runs against it.
+  //
+  // What the limiter counts is `req.ip`, which is only trustworthy if
+  // `TRUST_PROXY` matches the deployment — see the note in `app.ts`.
   skip: () => isTest,
   // Errors must use the same envelope as everything else, not this library's
   // default JSON body.

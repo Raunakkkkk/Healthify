@@ -556,7 +556,7 @@ Backend → Render or Railway, `DATABASE_URL` → Supabase, migrations on releas
 - [x] **Phase 5** — AI image extraction on Gemini *(complete — mock provider is the default; 68 new tests; see §13.2)*
 - [x] **Phase 6** — Chat assistant on Gemini *(complete — hand-written tool loop, offline mock default, 26 tests; see §13.3)*
 - [x] **Phase 7** — Frontend quality pass *(complete — chart design system, 401 handling, decomposition, a11y sweep; client tests 24 → 89; see §13.4)*
-- [ ] **Phase 8** — Test suite & quality sweep
+- [x] **Phase 8** — Test suite & quality sweep *(complete — coverage measured across both suites at 88%, four real defects found; see §13.5)*
 - [ ] **Phase 9** — Documentation ← **submission gate**
 - [ ] **Phase 10** — Deployment *(optional)*
 
@@ -742,3 +742,71 @@ every deploy invalidated React and recharts along with the app code; it is now
 split by library, with the reports route lazily loaded. And the header still
 said "NutriTrack", which the project renamed in Phase 0 — the last place it
 survived.
+
+### 13.5 What Phase 8 found
+
+The security work the phase called for was already done — cross-user 404s on
+every verb for both resources, and the forged-`userId` test — delivered in
+Phase 2 and extended in Phase 5. What was missing was the E2E journey, which
+now exists, and a coverage number that meant anything.
+
+**Measuring coverage needed both suites in one report.** Either alone lies in
+the opposite direction: the unit config points `DATABASE_URL` at a closed port,
+so everything behind a query reads as dead, while the integration config has a
+real database, so every branch that only fires *without* one reads as dead
+instead. `npm run coverage` runs both. The first honest number was 78%; it is
+now 88% of statements and 82% of branches, with the remainder documented in the
+README rather than excluded to flatter the figure.
+
+Four real problems came out of it.
+
+**The error handler was 42% covered.** Every failure in the application ends
+there and it is the only place a non-2xx body is built, so a bug in it is a bug
+in every error a user ever sees — and the branches that mattered most were the
+untested ones: a thrown non-`Error`, a malformed JSON body, the production
+message replacement, the already-sent-headers case. Thirteen tests now cover it.
+Writing them reproduced the Phase 0 dual-module hazard: reloading the module to
+flip `isProduction` created a second `AppError` class, `instanceof` returned
+false, and a deliberate 409 came back as a 500. The test's fault, not the
+application's — production loads one graph — but the same shape as the Zod bug,
+and worth recording twice.
+
+**A comment claimed a test that did not exist.** `routes/auth.ts` said the login
+rate limiter was "covered by a dedicated test that enables it explicitly". There
+was no such test, and `skip: () => isTest` meant the limiter had never run in
+any suite — an untested security control is an assumption, not a control. It now
+has one, which loads the app with `isTest` forced false.
+
+**Writing that test surfaced a genuine deployment defect.** `express-rate-limit`
+warned that `trust proxy` was false. Behind a reverse proxy — which is every
+option in Phase 10 — `req.ip` is then the *proxy's* address for every request,
+so the limiter buckets all users together and twenty bad passwords from one
+attacker lock out everybody. Turning it on unconditionally is worse: any client
+could set `X-Forwarded-For` and hand itself a fresh budget per request. It is
+now `TRUST_PROXY`, defaulting to 0, with the trade-off written down in
+`.env.example` — an explicit operator decision, because neither default is safe
+in the other's deployment.
+
+**Two promises in comments were untested, and one was slightly wrong.** The chat
+service says a failed turn "records the failure rather than ending on the user's
+unanswered message"; the mock provider never fails, so that entire `catch` block
+was unreached. It works — six tests now say so — but it was emitting
+`AI_UNAVAILABLE` for *any* failure, including a tool bug or a failed write,
+which blames a component that may be fine. It emits `INTERNAL_ERROR` now. The
+same applied to `imageStorageService` at 11% coverage: the README's promise that
+extraction works with no Cloudinary account had never been checked, and checking
+it properly meant asserting that *no upload is attempted*, not merely that the
+result is null.
+
+**Dead code removed:** four `AppError` subclasses nobody ever constructed —
+`InvalidDateRangeError` and `InvalidPaginationError` superseded by schema
+validation, which names the offending field instead of returning one opaque
+message; `ForbiddenError` superseded by the decision to answer 404 for another
+user's resource; `AiUnavailableError` never thrown at all. Their codes stay in
+`ERROR_STATUS`, because removing a code is a breaking change to the API's
+contract.
+
+One test was changed rather than the code, and it is worth flagging: the journey
+test asserted a goal-progress ratio to five decimal places, and the API rounds
+to two. Two decimals is finer than the whole percentages every screen renders,
+so the test was demanding precision the API never offered.

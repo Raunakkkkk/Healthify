@@ -63,6 +63,21 @@ const envSchema = z
     /** Comma-separated list of allowed browser origins. */
     CORS_ORIGINS: z.string().default("http://localhost:5173"),
 
+    /**
+     * How many reverse proxies sit in front of the API.
+     *
+     * Off by default, and deliberately opt-in rather than inferred. With it
+     * off behind a proxy, `req.ip` is the *proxy's* address for every request,
+     * so the login rate limiter buckets all users into one — twenty bad
+     * passwords from anybody locks out everyone. With it on when there is no
+     * proxy, any client can set `X-Forwarded-For` and get a fresh budget per
+     * request, which removes the limiter entirely.
+     *
+     * Neither default is safe in the other's deployment, so the operator has
+     * to say. `1` is right for a single proxy (Render, Railway, Fly).
+     */
+    TRUST_PROXY: z.coerce.number().int().min(0).max(10).default(0),
+
     // --- behaviour ----------------------------------------------------------
     /** IANA zone used to bucket report days when a request omits `tz`. */
     APP_TIMEZONE: z.string().default("Asia/Kolkata"),

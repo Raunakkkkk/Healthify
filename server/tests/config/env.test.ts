@@ -16,6 +16,23 @@ describe("parseEnv", () => {
     expect(env.APP_TIMEZONE).toBe("Asia/Kolkata");
   });
 
+  it("trusts no proxy unless told to", () => {
+    // Security-relevant, so pinned. Trusting a proxy that is not there lets any
+    // client set `X-Forwarded-For` and hand itself a fresh rate-limit budget on
+    // every request, which removes the login limiter entirely.
+    expect(parseEnv({ ...minimal }).TRUST_PROXY).toBe(0);
+  });
+
+  it("accepts a proxy count when a deployment has one", () => {
+    expect(parseEnv({ ...minimal, TRUST_PROXY: "1" }).TRUST_PROXY).toBe(1);
+  });
+
+  it("rejects a proxy count that is not a number, rather than trusting everything", () => {
+    // `app.set("trust proxy", true)` trusts the whole chain. Coercing a typo
+    // into a truthy value would silently do exactly that.
+    expect(() => parseEnv({ ...minimal, TRUST_PROXY: "yes" })).toThrow(/TRUST_PROXY/);
+  });
+
   it("refuses to start without a database url", () => {
     expect(() => parseEnv({ JWT_SECRET: minimal.JWT_SECRET })).toThrow(/DATABASE_URL/);
   });

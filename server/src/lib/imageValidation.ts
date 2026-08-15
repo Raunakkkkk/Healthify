@@ -102,7 +102,11 @@ export async function validateAndNormaliseImage(
   const height = metadata.height ?? 0;
 
   if (width === 0 || height === 0) {
-    throw new InvalidImageTypeError("That image reports no dimensions and cannot be read.");
+    // "Reports no dimensions" describes what the decoder found, which is not
+    // something the person holding a broken photo can act on.
+    throw new InvalidImageTypeError(
+      "That image appears to be damaged and could not be read. Try taking the photo again.",
+    );
   }
 
   const longestEdge = Math.max(width, height);
