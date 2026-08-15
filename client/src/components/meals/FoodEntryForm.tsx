@@ -19,13 +19,16 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Search, Flame, ChevronLeft } from "lucide-react";
+import { Search, Flame, ChevronLeft, Camera } from "lucide-react";
 import {
   MEAL_TYPES,
   MEAL_TYPE_LABELS,
   foodEntryCreateSchema,
+  type ExtractionResultDto,
   type Micronutrients,
 } from "@healthify/shared";
+import ImageUpload from "./ImageUpload";
+import ExtractionBanner from "./ExtractionBanner";
 import { useCreateEntry, useUpdateEntry } from "@/features/useEntries";
 import {
   getCategoryLabel,
@@ -92,10 +95,16 @@ export default function FoodEntryForm({
   const updateEntry = useUpdateEntry();
   const isEditing = editEntry !== null && editEntry !== undefined;
 
-  const [mode, setMode] = useState<"search" | "manual">(isEditing ? "manual" : "search");
+  const [mode, setMode] = useState<"search" | "manual" | "photo">(isEditing ? "manual" : "search");
   const [query, setQuery] = useState("");
   const [form, setForm] = useState<FormState>(() => initialState(editEntry, defaultMeal));
   const [errors, setErrors] = useState<Record<string, string>>({});
+  /**
+   * Kept so the banner stays visible while the user edits. Cleared the moment
+   * they go back to search or manual entry, so a hand-typed meal can never
+   * carry an "AI-estimated" banner from a previous attempt.
+   */
+  const [extracted, setExtracted] = useState<ExtractionResultDto | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   // Derived during render rather than synced into state by an effect — the
@@ -115,6 +124,7 @@ export default function FoodEntryForm({
   };
 
   const selectFood = (food: FoodItem) => {
+    setExtracted(null);
     setForm((prev) => ({
       ...prev,
       foodName: food.name,
@@ -127,6 +137,36 @@ export default function FoodEntryForm({
       micronutrients: toCanonicalMicronutrients(food.micronutrients),
     }));
     setMode("manual");
+  };
+
+  /**
+   * Extraction pre-fills the ordinary form; it does not save anything.
+   *
+   * Every field lands in the same editable input a manual entry uses, and the
+   * user still presses "Log food". `consumedAt` is deliberately left at the
+   * form's current value — the model knows what the meal is, not when it was
+   * eaten.
+   */
+  const applyExtraction = (result: ExtractionResultDto) => {
+    const { extraction } = result;
+    setExtracted(result);
+    setForm((prev) => ({
+      ...prev,
+      foodName: extraction.foodName,
+      quantity: String(extraction.quantity),
+      unit: extraction.unit,
+      calories: String(extraction.calories),
+      proteinG: String(extraction.proteinG),
+      carbsG: String(extraction.carbsG),
+      fatG: String(extraction.fatG),
+      micronutrients: extraction.micronutrients,
+    }));
+    setMode("manual");
+  };
+
+  const backToSearch = () => {
+    setExtracted(null);
+    setMode("search");
   };
 
   const handleSubmit = (event: React.FormEvent) => {
@@ -146,6 +186,10 @@ export default function FoodEntryForm({
       fatG: form.fatG === "" ? 0 : Number(form.fatG),
       micronutrients: form.micronutrients,
       consumedAt: new Date(form.consumedAt).toISOString(),
+      // Links the entry back to the extraction it came from. The server
+      // verifies the image belongs to this user and derives the entry's
+      // provenance from it, so this cannot be used to forge an AI badge.
+      ...(extracted === null ? {} : { imageId: extracted.image?.id }),
     });
 
     if (!parsed.success) {
@@ -192,12 +236,16 @@ export default function FoodEntryForm({
           <DialogTitle>{isEditing ? "Edit entry" : "Log food"}</DialogTitle>
           <DialogDescription>
             {mode === "search"
-              ? "Search common foods, or switch to manual entry."
-              : "Check the values and save."}
+              ? "Search common foods, scan a photo, or enter it manually."
+              : mode === "photo"
+                ? "Upload a nutrition label or a photo of your meal."
+                : "Check the values and save."}
           </DialogDescription>
         </DialogHeader>
 
-        {mode === "search" && !isEditing ? (
+        {mode === "photo" && !isEditing ? (
+          <ImageUpload onExtracted={applyExtraction} onCancel={backToSearch} />
+        ) : mode === "search" && !isEditing ? (
           <div className="space-y-3">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -241,14 +289,22 @@ export default function FoodEntryForm({
               )}
             </ScrollArea>
 
-            <Button
-              type="button"
-              variant="outline"
-              className="w-full"
-              onClick={() => setMode("manual")}
-            >
-              Enter manually
-            </Button>
+            <div className="grid grid-cols-2 gap-2">
+              <Button type="button" variant="outline" onClick={() => setMode("photo")}>
+                <Camera className="mr-2 h-4 w-4" />
+                Scan a photo
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setExtracted(null);
+                  setMode("manual");
+                }}
+              >
+                Enter manually
+              </Button>
+            </div>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -258,10 +314,18 @@ export default function FoodEntryForm({
                 variant="ghost"
                 size="sm"
                 className="-ml-2"
-                onClick={() => setMode("search")}
+                onClick={backToSearch}
               >
                 <ChevronLeft className="mr-1 h-4 w-4" /> Back to search
               </Button>
+            )}
+
+            {/*
+              Above the fields, not below them: the user must know these numbers
+              are unverified before they read them, not after.
+            */}
+            {extracted !== null && (
+              <ExtractionBanner extraction={extracted.extraction} provider={extracted.provider} />
             )}
 
             <div className="grid grid-cols-2 gap-3">

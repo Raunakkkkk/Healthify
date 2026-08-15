@@ -7,8 +7,9 @@ import {
   type FoodEntryUpdate,
   type Page,
 } from "@healthify/shared";
-import { EntryNotFoundError } from "../errors/AppError.js";
+import { EntryNotFoundError, ValidationError } from "../errors/AppError.js";
 import * as repo from "../repositories/foodEntryRepository.js";
+import * as imageRepo from "../repositories/imageRepository.js";
 import type { UserId } from "../repositories/types.js";
 import { toFoodEntryDto } from "./mappers.js";
 
@@ -34,6 +35,29 @@ export async function listEntries(
   return buildPage(rows.map(toFoodEntryDto), total, query);
 }
 
+/**
+ * Refuses an `imageId` the caller does not own.
+ *
+ * `imageId` is one of the few fields a client may set that references another
+ * row, and without this check any user could point their entry at any other
+ * user's upload — reading a stranger's extraction and stored photo URL through
+ * their own entry. The schema validates that it is a UUID; only a database
+ * lookup can say whose it is.
+ *
+ * Reported as a validation failure on the field rather than a 403, for the same
+ * reason a foreign entry returns 404: confirming that an id exists but belongs
+ * to somebody else leaks the id space.
+ */
+async function resolveOwnedImage(userId: UserId, imageId: string | null) {
+  if (imageId === null) return null;
+
+  const image = await imageRepo.findImageById(userId, imageId);
+  if (image === undefined) {
+    throw new ValidationError([{ field: "imageId", message: "Unknown image." }]);
+  }
+  return image;
+}
+
 export async function getEntry(userId: UserId, id: string): Promise<FoodEntryDto> {
   const row = await repo.findEntryById(userId, id);
   if (row === undefined) throw new EntryNotFoundError();
@@ -45,14 +69,26 @@ export async function getEntry(userId: UserId, id: string): Promise<FoodEntryDto
  * the request body. A client cannot mark its own entry as AI-extracted or
  * attach a confidence score, because the schema rejects unknown keys and the
  * value comes from the calling code path instead.
+ *
+ * When the caller does not state a provenance and the entry is attached to an
+ * extraction the user owns, it is **derived** as `AI_IMAGE` with that
+ * extraction's confidence. Deriving it from a verified row rather than
+ * accepting a claim is what makes "how much of this data did the model
+ * produce?" an answerable question: a client cannot mark a hand-typed meal as
+ * AI-extracted, and cannot launder an AI-extracted one into looking manual.
  */
 export async function createEntry(
   userId: UserId,
   input: FoodEntryCreate,
-  provenance: { source: "MANUAL" | "AI_IMAGE" | "CHAT"; aiConfidence?: number | null } = {
-    source: "MANUAL",
-  },
+  provenance?: { source: "MANUAL" | "AI_IMAGE" | "CHAT"; aiConfidence?: number | null },
 ): Promise<FoodEntryDto> {
+  const image = await resolveOwnedImage(userId, input.imageId ?? null);
+
+  const resolved = provenance ?? {
+    source: image === null ? ("MANUAL" as const) : ("AI_IMAGE" as const),
+    aiConfidence: image?.confidence ?? null,
+  };
+
   const row = await repo.insertEntry(userId, {
     foodName: input.foodName,
     mealType: input.mealType,
@@ -64,10 +100,10 @@ export async function createEntry(
     fatG: input.fatG,
     micronutrients: input.micronutrients,
     consumedAt: input.consumedAt,
-    source: provenance.source,
+    source: resolved.source,
     // The database rejects a confidence score on a MANUAL entry, so this is
     // normalised rather than passed through blindly.
-    aiConfidence: provenance.source === "MANUAL" ? null : (provenance.aiConfidence ?? null),
+    aiConfidence: resolved.source === "MANUAL" ? null : (resolved.aiConfidence ?? null),
     imageId: input.imageId ?? null,
   });
 
@@ -79,6 +115,10 @@ export async function updateEntry(
   id: string,
   input: FoodEntryUpdate,
 ): Promise<FoodEntryDto> {
+  // A PATCH can move an entry onto a different image, so it needs the same
+  // ownership check as a create.
+  if (input.imageId !== undefined) await resolveOwnedImage(userId, input.imageId);
+
   // Only the fields actually present are written, so a PATCH cannot blank out
   // values the caller never mentioned.
   const values: Parameters<typeof repo.updateEntry>[2] = {};

@@ -84,15 +84,53 @@ comes back, done properly, as its own phase.
 
 ---
 
-## 🟡 6. Chat and image-upload UI removed for now
+## 🟢 14. A cross-user hole in `imageId`, and how it was found
 
-Their endpoints return `AI_UNAVAILABLE` (503) during the migration, so the
+Raised because it is the one genuine security defect introduced by this
+codebase rather than inherited, and because of how it surfaced.
+
+`imageId` is one of the few fields a client may set that points at another row.
+Neither the create nor the update path checked who owned it, so any user could
+attach their entry to a stranger's upload and read that person's extraction and
+stored photo URL through their own entry. Both paths now resolve the image
+against the caller first.
+
+It was found by a test written to assert the property, not by reading the code —
+the test failed on its first run with "expected 201 not to be 201". The lesson
+is the one worth keeping: the ownership checks on entries and goals were
+deliberate and thorough, and this field was simply not thought of. Writing the
+isolation test for a *new* reference field is what caught it.
+
+---
+
+## 🟡 15. Unknown model fields are logged and dropped, not fatal
+
+A test originally asserted that an unexpected top-level key in a model's reply
+should fail the whole extraction. It did not, because fields are mapped through
+an explicit allow-list and a volunteered key never reaches the schema.
+
+Rather than force the harsher behaviour, the decision went the other way:
+failing a user's upload because a model added a field would be brittle, and
+models add fields. The key is logged — it is the first visible sign that the
+prompt and the parser have drifted apart — and ignored. Unknown *micronutrient*
+keys remain a hard rejection, because those carry values that would otherwise be
+silently lost or split a report row in two.
+
+Flagged because a test was changed to match the code. That is usually the wrong
+direction, and it deserves a second opinion.
+
+---
+
+## 🟢 6. Chat and image-upload UI removed for now — image upload is back
+
+Their endpoints returned `AI_UNAVAILABLE` (503) during the migration, so the
 components could only have shown an error. `ChatFab`, `ChatPanel`,
-`useNutriChat` and `ImageUpload` were deleted and are rebuilt in Phases 5 and 6
-against Gemini plus the offline mock provider — at which point they will
-actually work without a 13 GB local model.
+`useNutriChat` and `ImageUpload` were deleted.
 
-Chat *history* is already on Postgres and served normally.
+**`ImageUpload` is back** as of Phase 5, rebuilt against the provider interface,
+and works with no API key because the offline mock provider is the default.
+`ChatFab`/`ChatPanel` return in Phase 6. Chat *history* has been on Postgres and
+served normally throughout.
 
 ---
 

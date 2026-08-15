@@ -268,6 +268,74 @@ silently become a duplicate of the first run.
 
 ---
 
+## Images and AI
+
+Photograph a nutrition label or a plate of food, and the values pre-fill the
+ordinary meal form.
+
+**The AI never writes an entry.** `POST /ai/extract-nutrition` returns a draft —
+its response has no entry id because nothing was created. The values land in the
+same editable inputs a manual entry uses, and the user presses save. This is
+enforced structurally: `extractionService` has no food-entry repository in
+scope, so it *cannot* create one. A comment promising it does not would be worth
+much less.
+
+The banner above the fields is not dismissible, and says which of two things
+happened, because they carry different trust:
+
+| | Shown as | Typical confidence |
+|---|---|---|
+| A printed nutrition panel | "Read from a nutrition label" | 0.85 – 1.0 |
+| A photo of a meal | "AI-estimated nutrition" | 0.4 – 0.8 |
+
+### It works with no API key
+
+`AI_PROVIDER` defaults to `mock`, an offline provider that returns deterministic
+results keyed by a hash of the image. It is a **real provider selected by
+configuration**, not a test double: the upload, validation, review and
+persistence path is identical, and only the source of the numbers differs. So
+the code exercised in tests and demos is the code that runs in production, and a
+reviewer can evaluate the whole feature without signing up for anything. Values
+from it are badged `sample data` in the UI.
+
+Set `AI_PROVIDER=gemini` with a `GEMINI_API_KEY` for real readings. The
+environment schema refuses to start if one is set without the other, so
+"configured for Gemini but quietly serving fake data" is not a reachable state.
+
+### What happens to an upload before a model sees it
+
+1. The declared content type is checked against an allow-list. This only catches
+   honest mistakes — a file's declared type is the client's claim about itself.
+2. The size is checked against `AI_MAX_IMAGE_MB` (default 5).
+3. **It is decoded.** This is the actual proof: an executable renamed to `.jpg`
+   passes both checks above and fails here, because nothing but an image decodes
+   as an image.
+4. It is re-encoded to JPEG and capped at 1568px on the longest edge, so the
+   bytes sent onward are ones this process produced rather than ones a stranger
+   uploaded.
+
+Step 4 also strips EXIF, which matters beyond correctness: phone photos carry
+GPS coordinates, and a nutrition tracker has no business forwarding a user's
+home address to a third-party model. Orientation is applied to the pixels before
+the tag is discarded, so photos are not silently rotated.
+
+### Trusting the model's output
+
+The model is given a response schema so it constrains its own decoding, and its
+reply is then validated against the shared Zod schema regardless. The second
+step is the one that matters: a constrained decode still permits `calories: -40`,
+a confidence of `3`, or a `sodium` key that should be `sodium_mg` — all
+well-formed JSON, all unusable. Asking a model nicely is a way to make validation
+succeed more often, not a substitute for it.
+
+**Provenance is derived, not declared.** `source` and `aiConfidence` are not
+request fields at all. When a saved entry references an extraction the user
+owns, the server marks it `AI_IMAGE` with that extraction's confidence. A client
+cannot badge a hand-typed meal as AI-extracted, nor launder an AI-extracted one
+into looking manual.
+
+---
+
 ## Testing
 
 ```bash
@@ -328,14 +396,17 @@ Phases 0 through 4 of [the plan](docs/IMPLEMENTATION_PLAN.md) are complete.
   applied on each day, macro breakdown, micronutrient summary, and goal vs
   actual both averaged and day by day
 - **The web client on TanStack Query**, sharing the API's own Zod schemas
-- 169 tests passing: 76 unit (12 shared, 40 server, 24 client) and 93
+- **AI nutrition extraction from a photo**, on Gemini or on the offline mock
+  provider that is the default — so the feature works with no API key and
+  nothing to install. Uploads are decoded, re-encoded and stripped of EXIF
+  before a model sees them (see [Images and AI](#images-and-ai))
+- 239 tests passing: 123 unit (12 shared, 87 server, 24 client) and 116
   integration. The client suite runs a second time under a timezone west of UTC
 
 **Not yet migrated**
-- AI extraction and chat return `AI_UNAVAILABLE` (503). They ran on locally
-  hosted Ollama models against MongoDB; Phases 5 and 6 rebuild them on Gemini
-  with an offline mock provider, so they will work with no API key and no 13 GB
-  download. Chat history is already served from Postgres.
+- The chat assistant returns `AI_UNAVAILABLE` (503). It ran on locally hosted
+  Ollama models against MongoDB; Phase 6 rebuilds it on Gemini. Chat history is
+  already served from Postgres.
 
 ---
 

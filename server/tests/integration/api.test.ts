@@ -434,15 +434,9 @@ describe("cross-user isolation", () => {
   });
 });
 
+// Extraction now works and is covered in full by `ai.test.ts`. What remains
+// here is chat, which is still being rebuilt in Phase 6.
 describe("ai endpoints during migration", () => {
-  it("reports extraction as unavailable with an explanatory message", async () => {
-    const response = await as(alice).post("/ai/extract-nutrition");
-
-    expect(response.status).toBe(503);
-    expect(response.body.error.code).toBe("AI_UNAVAILABLE");
-    expect(response.body.error.message).toContain("Gemini");
-  });
-
   it("still serves paginated chat history", async () => {
     const response = await as(alice).get("/ai/chat/history");
 

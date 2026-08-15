@@ -553,7 +553,7 @@ Backend → Render or Railway, `DATABASE_URL` → Supabase, migrations on releas
 - [x] **Phase 2** — Postgres cutover: data layer, entries, goals, auth, reports *(complete)*
 - [x] **Phase 3** — Goals API *(absorbed into Phase 2 — the cutover had to be atomic, and it carried the goal and auth hardening with it; see §13.1)*
 - [x] **Phase 4** — Reports, rewritten *(complete — 31 report integration tests, and the client half of the timezone bug fixed; see §13.1)*
-- [ ] **Phase 5** — AI image extraction on Gemini
+- [x] **Phase 5** — AI image extraction on Gemini *(complete — mock provider is the default; 68 new tests; see §13.2)*
 - [ ] **Phase 6** — Chat assistant on Gemini
 - [ ] **Phase 7** — Frontend quality pass
 - [ ] **Phase 8** — Test suite & quality sweep
@@ -581,7 +581,7 @@ Backend → Render or Railway, `DATABASE_URL` → Supabase, migrations on releas
 | 3.11 logic in controllers | Phase 2 |
 | 3.12 no tests | Every phase, swept in Phase 8 |
 | 3.13 no `.env.example` | Phase 0 |
-| 3.14 Ollama setup burden | Phase 5 |
+| 3.14 Ollama setup burden | Phase 5 — the mock provider is the default, so no key and no download |
 | 3.15 inconsistent naming | Phase 0 |
 
 ### 13.1 What actually happened in Phases 3 and 4
@@ -628,3 +628,39 @@ half nobody had looked at yet:
 
 **Consequence for the remaining phases:** Phase 8 ("test suite & quality sweep")
 loses its report-testing scope, and Phase 7's chart work is partly done.
+
+### 13.2 What Phase 5 found
+
+Phase 5 landed as planned — provider interface, mock default, Gemini with
+validated structured output, four-step image validation, Cloudinary optional,
+review-before-saving UI, and the extraction route with no food-entry repository
+in scope. Three things came up that the plan did not anticipate.
+
+**A cross-user hole in `imageId`, found by a test rather than by inspection.**
+`imageId` is one of the few client-settable fields that references another row,
+and neither create nor update checked who owned it. Any user could point an
+entry at a stranger's upload and read their extraction and stored photo URL
+through it. Both paths now resolve the image against the caller before writing,
+and report an unknown or foreign id as a validation failure on the field — not a
+403, for the same reason a foreign entry returns 404.
+
+**Provenance is now derived rather than defaulted.** Saving an AI draft used to
+record it as `MANUAL`, which made the dashboard's "AI-logged entries" counter
+meaningless. Because the image's ownership is now verified, `source` and
+`aiConfidence` can be derived from the image row itself — so a client can
+neither forge an AI badge nor launder an AI-extracted entry into looking
+hand-typed.
+
+**`sharp` shipped with a high-severity advisory.** 0.34.x inherits four libvips
+CVEs; caught by `npm audit` before any code was written against it, and pinned
+to ^0.35.3. `multer` went to 2.x at the same time, clearing the last deprecated
+dependency. `npm audit` is back to 4 moderate, all dev-only `esbuild` via
+`drizzle-kit`.
+
+One judgement call worth recording: an **unknown top-level key** in a model's
+reply is logged and dropped, not fatal. Fields are mapped by an explicit
+allow-list so a volunteered key cannot affect the result, and failing a user's
+upload over one would be brittle — models add fields. Unknown *micronutrient*
+keys are still rejected outright, because those carry values that would
+otherwise be lost or split a report row in two. A test asserted the harsher
+behaviour first and was changed deliberately, not to make it pass.

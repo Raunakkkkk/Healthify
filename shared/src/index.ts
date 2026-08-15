@@ -4,6 +4,7 @@
  * Keep this package free of runtime dependencies beyond Zod, and free of any
  * Node- or browser-only API — anything added here has to work in both.
  */
+export * from "./ai.js";
 export * from "./auth.js";
 export * from "./entries.js";
 export * from "./errors.js";
