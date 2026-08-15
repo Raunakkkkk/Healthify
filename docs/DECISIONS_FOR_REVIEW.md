@@ -159,6 +159,62 @@ goal changes should be confirmed in the UI before they apply.
 
 ---
 
+## 🟡 18. The goal chart now shows percentages, not amounts
+
+`GoalComparison` plotted the daily average and the target for calories and each
+macro as side-by-side bars on one shared axis. Against the seeded data that is a
+1461 kcal bar next to a 51 g fat bar: fat renders at roughly three percent of
+the width, and three of the four comparisons the chart exists to show are
+unreadable.
+
+It now plots each measure as a percentage of its own target, with a rule at
+100%. Every row is on the same axis and means the same thing. The raw figures
+are not lost — they are listed under the plot, and the tooltip and the
+accessible table both read them out in full.
+
+Flagged because it is a real change in what the chart says, not a restyle. The
+alternative — four small charts, one per measure, each with its own axis — keeps
+the original units but costs four times the space and makes the *comparison*
+between measures harder, which is the question being asked.
+
+---
+
+## 🟡 19. The macro split is computed from energy, not grams
+
+The macro chart gained a "% split" mode, and it converts through the Atwater
+factors (4/4/9 kcal per gram) rather than dividing the gram figures.
+
+This matters more than it sounds. 30 g of fat and 30 g of carbohydrate are the
+same bar height by mass and nearly double the energy on one side, so a
+100%-stacked chart of grams would describe a diet taking most of its calories
+from fat as balanced. The card says which basis is in use.
+
+Worth a second opinion because it is the one place the client computes a
+nutritional quantity rather than displaying one the API returned. It could
+reasonably move server-side into `/reports/macros`.
+
+---
+
+## 🟢 20. A 401 did nothing, and the fix had to clear the cache too
+
+`ApiError.isUnauthorized` had existed since Phase 0 and nothing read it. An
+expired token therefore left every screen showing a generic error with a dead
+session behind it, and no way back to the login page except editing the URL.
+
+Recorded because of what the fix needed beyond the obvious. Clearing the auth
+store is not enough — the **query cache** has to go as well, or the next person
+to sign in on the same browser sees the previous user's meals for the moment
+before the refetch lands. On a shared machine that is a data leak, not a
+rendering glitch. And the handler must fire exactly once: every screen opens
+four or five queries together, so an expiry produces four or five simultaneous
+401s that would otherwise race four or five redirects.
+
+The case that must *not* fire is the interesting one. A 401 from the login form
+is a wrong password — an expected answer the form reports in place — so the
+handler only runs when a token was actually sent.
+
+---
+
 ## 🟢 6. Chat and image-upload UI removed for now — both are back
 
 Their endpoints returned `AI_UNAVAILABLE` (503) during the migration, so the

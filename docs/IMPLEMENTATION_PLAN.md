@@ -555,7 +555,7 @@ Backend → Render or Railway, `DATABASE_URL` → Supabase, migrations on releas
 - [x] **Phase 4** — Reports, rewritten *(complete — 31 report integration tests, and the client half of the timezone bug fixed; see §13.1)*
 - [x] **Phase 5** — AI image extraction on Gemini *(complete — mock provider is the default; 68 new tests; see §13.2)*
 - [x] **Phase 6** — Chat assistant on Gemini *(complete — hand-written tool loop, offline mock default, 26 tests; see §13.3)*
-- [ ] **Phase 7** — Frontend quality pass
+- [x] **Phase 7** — Frontend quality pass *(complete — chart design system, 401 handling, decomposition, a11y sweep; client tests 24 → 89; see §13.4)*
 - [ ] **Phase 8** — Test suite & quality sweep
 - [ ] **Phase 9** — Documentation ← **submission gate**
 - [ ] **Phase 10** — Deployment *(optional)*
@@ -694,3 +694,51 @@ upload over one would be brittle — models add fields. Unknown *micronutrient*
 keys are still rejected outright, because those carry values that would
 otherwise be lost or split a report row in two. A test asserted the harsher
 behaviour first and was changed deliberately, not to make it pass.
+
+### 13.4 What Phase 7 found
+
+Three of the four components the plan named as needing decomposition had already
+been broken up in the phases that touched them — `GoalForm` 888 → 229,
+`ImageUpload` 415 → 125, `ChatPanel` 366 → 192. Only `FoodEntryForm` was still
+oversized at 462 lines; it is now a 110-line dialog over `useFoodEntryForm`,
+`FoodSearchStep` and `FoodEntryFields`, and the hook is what made nine tests of
+the AI-draft rules possible without rendering a Radix portal.
+
+**The charts had a colour-encoding problem, not a styling problem.** `#3b82f6`
+appeared in three files meaning "protein" and was written down in none of them,
+so the dashboard and the reports page could disagree about what a colour meant,
+and the dark theme rendered a palette picked for white paper. There is now one
+palette in CSS custom properties, defined for both themes, resolving through
+`var()` inside the SVG — so a theme switch re-colours every chart with no
+re-render and no JavaScript that knows a theme exists.
+
+**Goal-vs-actual was unreadable and nobody had said so.** It plotted 2400 kcal
+and 70 g of fat on one shared axis, where fat occupied about three percent of
+the width. Verified against the seed: the averages are 1461 kcal and 51 g of
+fat, so three of the four rows were effectively invisible. It is now normalised
+to percent of target, which puts every measure on the same axis and the same
+meaning, with the raw figures listed beneath.
+
+**Chart accessibility was the interesting part.** An `aria-label` on a chart
+announces that a picture of data exists — it is alt text reading "image". Every
+chart now renders its own figures as a visually-hidden `<table>` with a caption,
+column headers and row headers, and marks the plot `aria-hidden`. That also
+turned out to be the right testing surface: jsdom gives every element a zero
+size, so `ResponsiveContainer` renders nothing, but the table carries exactly
+the numbers the plot is drawn from.
+
+**A 401 did nothing at all.** `ApiError.isUnauthorized` existed and no code read
+it, so an expired token left every screen showing an error with a dead session
+behind it. The fix had to clear the *query cache* as well as the auth store —
+without that the next person to sign in on a shared browser sees the previous
+user's meals for the moment before the refetch lands, which is a data leak
+rather than a rendering glitch. It also has to fire once: a screen opens four or
+five queries at a time, so five simultaneous 401s would otherwise race five
+redirects. Six tests cover it, including the case that must *not* fire — a 401
+from the login form is a wrong password, not an expiry.
+
+**Two smaller things the build surfaced.** The bundle was one 1.1 MB chunk, so
+every deploy invalidated React and recharts along with the app code; it is now
+split by library, with the reports route lazily loaded. And the header still
+said "NutriTrack", which the project renamed in Phase 0 — the last place it
+survived.

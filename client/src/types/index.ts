@@ -9,6 +9,8 @@
 export type {
   CalorieTrendPoint,
   DailySummary,
+  ExtractionResultDto,
+  NutritionExtraction,
   DailyTotals,
   EntrySource,
   FoodEntryCreate,

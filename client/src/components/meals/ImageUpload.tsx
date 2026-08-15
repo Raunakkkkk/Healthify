@@ -69,12 +69,18 @@ export default function ImageUpload({ onExtracted, onCancel }: Props) {
         {extract.isPending ? (
           <div className="flex flex-col items-center gap-3">
             {preview !== null && (
-              <img src={preview} alt="" className="h-32 w-32 rounded-lg object-cover opacity-60" />
+              <img
+                src={preview}
+                alt="The image being read"
+                className="h-32 w-32 rounded-lg object-cover opacity-60"
+              />
             )}
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" />
+            {/* Announced, because extraction takes several seconds and a
+                spinner is invisible to a screen reader. */}
+            <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
               Reading the image&hellip;
-            </div>
+            </p>
           </div>
         ) : (
           <div className="flex flex-col items-center gap-3">

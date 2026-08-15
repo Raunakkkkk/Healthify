@@ -27,9 +27,12 @@ export default function ChatPanel({ open, onClose }: Props) {
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Follows the conversation as it grows, including token by token.
+  // Follows the conversation as it grows, including token by token. `auto`
+  // when the OS asks for reduced motion — a smooth scroll on every streamed
+  // token is exactly the repeated movement that setting exists to stop.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    bottomRef.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto" });
   }, [history.data, pending]);
 
   useEffect(() => {
@@ -63,7 +66,11 @@ export default function ChatPanel({ open, onClose }: Props) {
     <div
       role="dialog"
       aria-label="Nutrition assistant"
-      className="fixed inset-0 z-50 flex flex-col bg-background sm:inset-auto sm:bottom-24 sm:right-6 sm:h-[min(600px,calc(100vh-8rem))] sm:w-[400px] sm:rounded-xl sm:border sm:shadow-2xl"
+      // Not modal: on a desktop the panel floats beside a page the user can
+      // still read and scroll, and claiming otherwise would tell a screen
+      // reader the rest of the document is inert when it is not.
+      aria-modal="false"
+      className="fixed inset-0 z-50 flex flex-col bg-background sm:inset-auto sm:bottom-24 sm:right-6 sm:h-[min(600px,calc(100dvh-8rem))] sm:w-[400px] sm:rounded-xl sm:border sm:shadow-2xl"
     >
       <header className="flex shrink-0 items-center justify-between border-b px-4 py-3">
         <div className="flex items-center gap-2">
@@ -75,7 +82,19 @@ export default function ChatPanel({ open, onClose }: Props) {
         </Button>
       </header>
 
-      <div className="flex-1 space-y-4 overflow-y-auto p-4">
+      {/*
+        `role="log"` with a polite live region is what makes a streaming reply
+        reachable without sight: new content is announced as it arrives, in
+        order, without stealing focus from the input the user is still typing
+        in. Without it the assistant answers silently and the only way to know
+        it replied is to look.
+      */}
+      <div
+        role="log"
+        aria-live="polite"
+        aria-relevant="additions text"
+        className="flex-1 space-y-4 overflow-y-auto p-4"
+      >
         {history.isPending ? (
           <div className="space-y-3">
             <Skeleton className="h-12 w-3/4" />

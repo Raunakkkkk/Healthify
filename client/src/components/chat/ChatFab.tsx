@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { MessageCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import ChatPanel from "./ChatPanel";
@@ -13,21 +13,37 @@ import ChatPanel from "./ChatPanel";
  */
 export default function ChatFab() {
   const [open, setOpen] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  /*
+    Closing returns focus to this button.
+
+    The panel is unmounted on close, and a keyboard user whose focused element
+    disappears is dropped back to the top of the document — so dismissing the
+    assistant would cost them every tab stop they had already passed. Deferred
+    to the next frame because the button does not exist until this render
+    commits.
+  */
+  const close = () => {
+    setOpen(false);
+    requestAnimationFrame(() => buttonRef.current?.focus());
+  };
 
   return (
     <>
       {!open && (
         <Button
+          ref={buttonRef}
           size="icon"
           onClick={() => setOpen(true)}
           aria-label="Open the nutrition assistant"
-          className="fixed bottom-6 right-6 z-40 h-14 w-14 rounded-full shadow-lg transition-transform hover:scale-105"
+          className="fixed bottom-5 right-5 z-40 h-14 w-14 rounded-full shadow-lg transition-transform hover:scale-105 sm:bottom-6 sm:right-6"
         >
-          <MessageCircle className="h-6 w-6" />
+          <MessageCircle className="h-6 w-6" aria-hidden />
         </Button>
       )}
 
-      <ChatPanel open={open} onClose={() => setOpen(false)} />
+      <ChatPanel open={open} onClose={close} />
     </>
   );
 }

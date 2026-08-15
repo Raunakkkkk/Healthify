@@ -16,6 +16,39 @@ export default defineConfig({
       "@healthify/shared": path.resolve(projectRoot, "../shared/src/index.ts"),
     },
   },
+  build: {
+    rollupOptions: {
+      output: {
+        /*
+          Libraries change on the cadence of `npm update`; application code
+          changes several times a day. Bundling them together means every deploy
+          invalidates the whole download, including the ~600 kB of React and
+          recharts that did not change.
+
+          Splitting them is what makes the cache useful: a normal deploy
+          re-downloads only the app chunk. Grouped by library rather than by
+          module so the chunk boundaries stay stable across builds.
+        */
+        manualChunks: (id: string) => {
+          if (!id.includes("node_modules")) return undefined;
+          if (id.includes("recharts") || id.includes("d3-")) return "charts";
+          /*
+            The runtime only — not react-router, not the Radix packages.
+
+            Those depend on other third-party modules, so grouping them here
+            made `vendor` and `react` import each other and rollup reported a
+            circular chunk. React itself has no dependencies, which is what
+            makes it a safe boundary.
+          */
+          if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) return "react";
+          return "vendor";
+        },
+      },
+    },
+    // The charts chunk is legitimately large and is loaded on demand. Raised so
+    // the warning stays meaningful for chunks that are genuinely a problem.
+    chunkSizeWarningLimit: 700,
+  },
   server: {
     proxy: {
       // Keeps the browser on one origin in development, so there is no CORS

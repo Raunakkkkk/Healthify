@@ -56,6 +56,34 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Called once when the API rejects a request as unauthenticated.
+ *
+ * A callback rather than a direct import of the auth store, because this module
+ * is the lowest layer in the client and must not depend on React state, on the
+ * router, or on anything that imports it back. `App` registers the handler.
+ *
+ * The guard is the whole point. Every screen fires several queries at once, so
+ * an expired token produces four or five simultaneous 401s; without it, each
+ * would clear the session and push a navigation, and the redirects would race.
+ * It resets on the next successful response, so a later expiry is handled again
+ * rather than silently ignored for the life of the tab.
+ */
+type UnauthorizedHandler = () => void;
+
+let onUnauthorized: UnauthorizedHandler | null = null;
+let handlingUnauthorized = false;
+
+export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): void {
+  onUnauthorized = handler;
+}
+
+function reportUnauthorized(): void {
+  if (handlingUnauthorized || onUnauthorized === null) return;
+  handlingUnauthorized = true;
+  onUnauthorized();
+}
+
 export function getAuthToken(): string | null {
   return localStorage.getItem(TOKEN_STORAGE_KEY);
 }
@@ -63,6 +91,9 @@ export function getAuthToken(): string | null {
 export function setAuthToken(token: string | null): void {
   if (token === null) localStorage.removeItem(TOKEN_STORAGE_KEY);
   else localStorage.setItem(TOKEN_STORAGE_KEY, token);
+  // A fresh token means the previous expiry is dealt with; re-arm the guard so
+  // this session's own eventual expiry is caught.
+  if (token !== null) handlingUnauthorized = false;
 }
 
 export type QueryValue = string | number | boolean | null | undefined;
@@ -156,7 +187,18 @@ async function request<T>(
     });
   }
 
-  if (!response.ok) throw await toApiError(response);
+  if (!response.ok) {
+    const error = await toApiError(response);
+    /*
+      Only when a token was actually sent. A 401 from the login endpoint means
+      "those credentials are wrong" — a normal, expected answer that the form
+      reports in place. Treating it as a session expiry would clear an auth
+      state that does not exist and bounce the user off the page they are
+      trying to sign in on.
+    */
+    if (error.status === 401 && token !== null) reportUnauthorized();
+    throw error;
+  }
 
   // 204 No Content, which DELETE returns.
   if (response.status === 204) return undefined as T;

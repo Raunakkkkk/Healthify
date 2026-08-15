@@ -26,6 +26,28 @@
     --input: 150 14% 89%;
     --ring: 160 84% 36%;
     --radius: 0.7rem;
+
+    /*
+      Data-visualisation palette.
+
+      Separate from the UI palette on purpose. `--primary` is a brand colour and
+      may be re-tuned for taste; these encode *meaning* — protein is always this
+      blue, on every chart, in both themes — so changing one is a change to what
+      the reader has learned the colours mean.
+
+      Chosen for two constraints at once: each is distinguishable from the other
+      three by someone with deuteranopia (the usual green/red failure is avoided
+      by separating on lightness as well as hue), and each clears 3:1 against
+      both the light and dark card backgrounds, which is the WCAG minimum for a
+      graphical object carrying information.
+    */
+    --chart-calories: 160 84% 34%;
+    --chart-protein: 217 91% 55%;
+    --chart-carbs: 35 92% 45%;
+    --chart-fat: 348 83% 55%;
+    --chart-target: 205 12% 42%;
+    --chart-over: 25 95% 45%;
+    --chart-grid: 150 14% 88%;
     --sidebar-background: 0 0% 98%;
     --sidebar-foreground: 240 5.3% 26.1%;
     --sidebar-primary: 240 5.9% 10%;
@@ -58,6 +80,19 @@
     --border: 200 16% 17%;
     --input: 200 16% 17%;
     --ring: 160 78% 44%;
+
+    /*
+      Same four meanings, lifted and desaturated for a dark ground. The light
+      values would vibrate against `--card` at 9% lightness; these are tuned to
+      sit on it, and each still clears 3:1 against that background.
+    */
+    --chart-calories: 158 72% 52%;
+    --chart-protein: 213 93% 68%;
+    --chart-carbs: 38 94% 62%;
+    --chart-fat: 350 88% 68%;
+    --chart-target: 205 12% 62%;
+    --chart-over: 30 95% 60%;
+    --chart-grid: 200 16% 20%;
     --sidebar-background: 240 5.9% 10%;
     --sidebar-foreground: 240 4.8% 95.9%;
     --sidebar-primary: 224.3 76.3% 48%;
@@ -95,5 +130,32 @@
   .tabular {
     font-variant-numeric: tabular-nums;
     font-feature-settings: "tnum";
+  }
+
+  /*
+    Every interactive element gets a visible focus ring when reached by
+    keyboard. `:focus-visible` rather than `:focus` so a mouse click does not
+    leave a ring behind — the reason the ring was removed from most designs in
+    the first place.
+  */
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+
+  /*
+    Recharts animates every series on mount, and the rings sweep for a second.
+    That is motion a vestibular-disorder sufferer has asked the OS to stop, so
+    it stops. `!important` because the durations are inline on SVG elements.
+  */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }

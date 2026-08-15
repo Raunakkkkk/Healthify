@@ -50,6 +50,17 @@ export default {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        // The data-visualisation palette, so a legend swatch and the series it
+        // labels are the same token rather than two values kept in step by hand.
+        chart: {
+          calories: "hsl(var(--chart-calories))",
+          protein: "hsl(var(--chart-protein))",
+          carbs: "hsl(var(--chart-carbs))",
+          fat: "hsl(var(--chart-fat))",
+          target: "hsl(var(--chart-target))",
+          over: "hsl(var(--chart-over))",
+          grid: "hsl(var(--chart-grid))",
+        },
         sidebar: {
           DEFAULT: "hsl(var(--sidebar-background))",
           foreground: "hsl(var(--sidebar-foreground))",

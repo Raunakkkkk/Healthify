@@ -8,18 +8,20 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useSearchParams } from "react-router-dom";
+import { LineChart } from "lucide-react";
 import CalorieTrendChart from "@/components/reports/CalorieTrendChart";
 import MacroBreakdownChart from "@/components/reports/MacroBreakdownChart";
 import MicronutrientTable from "@/components/reports/MicronutrientTable";
 import GoalComparison from "@/components/reports/GoalComparison";
 import GoalProgressByDay from "@/components/reports/GoalProgressByDay";
+import ChartEmpty from "@/components/charts/ChartEmpty";
+import ErrorState from "@/components/common/ErrorState";
 import {
   useCalorieTrend,
   useGoalComparison,
   useMacroBreakdown,
   useMicronutrients,
 } from "@/features/useReports";
-import { describeError } from "@/lib/errors";
 import { isoDaysAgo, todayLocalIso } from "@/lib/reportDates";
 
 const RANGE_OPTIONS = [
@@ -32,27 +34,12 @@ const RANGE_OPTIONS = [
 const ALLOWED_RANGES = new Set(RANGE_OPTIONS.map((option) => Number(option.value)));
 const DEFAULT_RANGE = 7;
 
-/**
- * Fewer than two days of data cannot show a trend. Rendering a one-point line
- * chart implies a flat trajectory that the data does not support, so the chart
- * says so instead.
- *
- * This gate applies to the line chart alone. A bar chart of a single day is a
- * perfectly honest bar chart — it claims nothing about direction — so the macro
- * breakdown is not hidden behind it.
- */
-function InsufficientData({ days }: { days: number }) {
-  return (
-    <div className="rounded-lg border border-dashed p-10 text-center">
-      <p className="text-sm font-medium">Not enough data to chart a trend</p>
-      <p className="mt-1 text-sm text-muted-foreground">
-        {days === 0
-          ? "Log some meals and your trends will appear here."
-          : "At least two days with entries are needed before a trend means anything."}
-      </p>
-    </div>
-  );
-}
+const TABS = [
+  { value: "overview", label: "Overview" },
+  { value: "macros", label: "Macros" },
+  { value: "micros", label: "Micros" },
+  { value: "goals", label: "Goals" },
+];
 
 export default function ReportsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -75,16 +62,23 @@ export default function ReportsPage() {
   const isPending = trend.isPending || macros.isPending || micros.isPending || comparison.isPending;
   const error = trend.error ?? macros.error ?? micros.error ?? comparison.error;
 
+  const refetchAll = () => {
+    void trend.refetch();
+    void macros.refetch();
+    void micros.refetch();
+    void comparison.refetch();
+  };
+
   // The API gap-fills, so every day in the range is present. Days that actually
   // hold entries are what determines whether a trend is meaningful.
   const daysWithData = (trend.data ?? []).filter((point) => point.entryCount > 0).length;
   const hasTrend = daysWithData >= 2;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 sm:space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight lg:text-3xl">Reports</h1>
+          <h1 className="font-display text-2xl font-bold tracking-tight lg:text-3xl">Reports</h1>
           <p className="text-sm text-muted-foreground lg:text-base">Your nutrition over time</p>
         </div>
 
@@ -98,7 +92,7 @@ export default function ReportsPage() {
             })
           }
         >
-          <SelectTrigger className="w-44" aria-label="Report range">
+          <SelectTrigger className="w-full sm:w-44" aria-label="Report range">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -112,42 +106,52 @@ export default function ReportsPage() {
       </div>
 
       {error !== null && error !== undefined && (
-        <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-4">
-          <p className="text-sm text-destructive">{describeError(error)}</p>
-        </div>
+        <ErrorState error={error} onRetry={refetchAll} compact />
       )}
 
       {isPending ? (
-        <div className="grid gap-6 sm:grid-cols-2">
+        <div className="grid gap-5 md:grid-cols-2">
           {[0, 1, 2, 3].map((key) => (
-            <Skeleton key={key} className="h-56 sm:h-80" />
+            <Skeleton key={key} className="h-64 sm:h-80" />
           ))}
         </div>
       ) : (
         <Tabs defaultValue="overview" className="w-full">
-          <div className="-mx-1 overflow-x-auto px-1">
-            <TabsList className="inline-flex w-auto min-w-full sm:w-full">
-              <TabsTrigger value="overview" className="flex-1">
-                Overview
-              </TabsTrigger>
-              <TabsTrigger value="macros" className="flex-1">
-                Macros
-              </TabsTrigger>
-              <TabsTrigger value="micros" className="flex-1">
-                Micros
-              </TabsTrigger>
-              <TabsTrigger value="goals" className="flex-1">
-                Goals
-              </TabsTrigger>
+          {/* Scrolls rather than wraps on a narrow phone: four wrapped tabs
+              become two rows and push the charts below the fold. */}
+          <div className="-mx-1 overflow-x-auto px-1 pb-1">
+            <TabsList className="inline-flex w-auto min-w-full">
+              {TABS.map((tab) => (
+                <TabsTrigger key={tab.value} value={tab.value} className="flex-1">
+                  {tab.label}
+                </TabsTrigger>
+              ))}
             </TabsList>
           </div>
 
-          <TabsContent value="overview" className="mt-4">
-            <div className="grid gap-6 md:grid-cols-2">
+          <TabsContent value="overview" className="mt-4 space-y-5">
+            <div className="grid gap-5 lg:grid-cols-2">
               {hasTrend ? (
                 <CalorieTrendChart data={trend.data ?? []} />
               ) : (
-                <InsufficientData days={daysWithData} />
+                /*
+                  Fewer than two days of data cannot show a trend, and a
+                  one-point line chart implies a flat trajectory the data does
+                  not support. The gate is on the *line* chart alone — a bar
+                  chart of a single day claims nothing about direction, so the
+                  macro breakdown is not hidden behind it.
+                */
+                <div className="rounded-xl border bg-card p-4">
+                  <ChartEmpty
+                    icon={LineChart}
+                    title="Not enough data to chart a trend"
+                    hint={
+                      daysWithData === 0
+                        ? "Log some meals and your trends will appear here."
+                        : "At least two days with entries are needed before a trend means anything."
+                    }
+                  />
+                </div>
               )}
               <GoalComparison data={comparison.data} />
             </div>

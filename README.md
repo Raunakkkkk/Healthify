@@ -8,7 +8,8 @@ nutrition label using AI, and do all of it through a conversational assistant.
 > works with no API key — both AI features default to offline providers. The
 > migration from MongoDB and local Ollama models is complete; the phase-by-phase
 > record is in [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
-> See [Current state](#current-state) for what remains.
+> See [Current state](#current-state) for what remains, and
+> [Data visualisation](#data-visualisation) for how the charts are built.
 
 ---
 
@@ -18,8 +19,8 @@ nutrition label using AI, and do all of it through a conversational assistant.
 |---|---|
 | **Meal logging** | Food entries grouped by meal type (Breakfast, Lunch, Dinner, Snack) with quantity, calories, macros and micronutrients |
 | **Goal setting** | Daily calorie and macro targets with an optional weight goal and date range; the app resolves which goal applies to any given date |
-| **Dashboard** | Today's calorie and macro progress against the active goal, plus a weekly sparkline |
-| **Reports** | Weekly calorie trend, macro breakdown by day, micronutrient summary, and goal-vs-actual comparison |
+| **Dashboard** | Today's calorie and macro progress against the active goal, where the day's calories came from, and a weekly trend |
+| **Reports** | Calorie trend against the target in force on each day, macro breakdown in grams or as a share of energy, micronutrient summary split into targets and limits, and goal-vs-actual both averaged and day by day |
 | **AI image extraction** | Upload a nutrition label or a photo of a meal; the extracted values pre-fill the entry form for review before saving |
 | **AI chat** | A conversational assistant that can log meals, query intake, update goals and summarise the week |
 | **Multi-user** | JWT signup and login; every entry, goal and message is scoped to its owner |
@@ -444,6 +445,58 @@ the application, not a second application.
 
 ---
 
+## Data visualisation
+
+Seven visualisations run on one small design system in
+[`client/src/components/charts/`](client/src/components/charts): a palette, a
+tooltip, a frame, and a legend.
+
+**Colour encodes meaning, and lives in one place.** `--chart-protein` is the
+same blue on the dashboard rings, the macro chart and the goal comparison,
+because all three read the same token. Before this, `#3b82f6` appeared in three
+files meaning "protein" and was written down in none of them — so the dark theme
+rendered a palette tuned for white paper, and nothing could be restyled without
+finding every copy. The tokens are defined for both themes and resolve through
+`var()` inside the SVG, so a chart re-colours on a theme switch without
+re-rendering.
+
+**Every chart is readable without seeing it.** A chart is a picture of data, and
+`aria-label="Calorie trend chart"` announces that a picture exists — the
+accessibility equivalent of alt text reading "image". Instead each chart renders
+its own figures as a real `<table>`, visually hidden, with a caption, column
+headers and row headers; the SVG is `aria-hidden`, because letting a screen
+reader walk recharts' unlabelled paths produces noise that obstructs reaching
+the numbers. Assistive technology gets data it can navigate by row and column,
+and sighted users get the chart. Neither is a degraded version of the other.
+
+This is also what most of the chart tests assert against. jsdom reports every
+element as zero by zero, so `ResponsiveContainer` renders no plot at all — but
+the table carries exactly the numbers the plot is drawn from, so a bug in the
+maths fails there.
+
+**Three choices worth defending:**
+
+- **Goal-vs-actual is plotted as percent of target, not raw amounts.** The
+  obvious chart puts a 2400 kcal bar and a 70 g fat bar on one axis, where fat
+  occupies about three percent of the width and its comparison is unreadable.
+  Normalising gives all four rows the same axis and the same meaning; the raw
+  figures are listed under the plot and read out in full by the table.
+- **The macro split is computed from energy, not mass.** 30 g of fat and 30 g of
+  carbohydrate are the same bar height by weight and nearly double the calories
+  on one side, so a 100%-stacked chart of grams would claim a balanced diet for
+  one taking most of its energy from fat. The toggle converts at 4/4/9 kcal per
+  gram and says so on the card.
+- **The trend average covers logged days only.** Including untouched days would
+  turn "your average intake" into "your average assuming you fasted on the days
+  you forgot to log" — a different and much less useful number, and the one a
+  reader would take at face value.
+
+Empty states are never a chart of zeros. A flat line along the axis is a claim,
+and "you logged nothing" and "you genuinely ate nothing" must not render
+identically.
+
+---
+
 ## Testing
 
 ```bash
@@ -483,7 +536,7 @@ test cannot pass because some unrelated error was thrown.
 
 ## Current state
 
-Phases 0 through 4 of [the plan](docs/IMPLEMENTATION_PLAN.md) are complete.
+Phases 0 through 7 of [the plan](docs/IMPLEMENTATION_PLAN.md) are complete.
 
 **Working now**
 - npm workspaces, strict TypeScript, one ESLint and Prettier config for the repo
@@ -511,7 +564,13 @@ Phases 0 through 4 of [the plan](docs/IMPLEMENTATION_PLAN.md) are complete.
 - **A conversational assistant** that logs meals and answers questions about
   intake, through six tools that call the same services the REST layer uses
   (see [The chat assistant](#the-chat-assistant))
-- 264 tests passing: 123 unit (12 shared, 87 server, 24 client) and 141
+- **A design system for the charts** — one palette, one tooltip, one frame, and
+  every chart publishing its own figures as a real table for screen readers
+  (see [Data visualisation](#data-visualisation))
+- **Session expiry handled once**, clearing the auth state *and* the query cache
+  before redirecting, so the next person to sign in on a shared browser cannot
+  see the previous user's meals
+- 329 tests passing: 188 unit (12 shared, 87 server, 89 client) and 141
   integration. The client suite runs a second time under a timezone west of UTC
 
 **Not yet done**
