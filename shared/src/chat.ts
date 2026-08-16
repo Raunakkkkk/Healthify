@@ -78,9 +78,33 @@ export interface ChatMessageDto {
  * to branch on these and a typo in an event name would otherwise fail silently
  * as "nothing rendered".
  */
+/**
+ * What the turn is doing right now.
+ *
+ * A model call takes seconds and produces nothing observable until it finishes,
+ * so without this the panel shows an animated ellipsis for the whole wait and
+ * the user cannot tell a slow answer from a hung one. Naming the phase costs
+ * one event and turns dead time into progress.
+ *
+ * The stages are the real phases of the loop, not a decorative sequence: the
+ * server emits one only when it genuinely enters that phase, so a turn with no
+ * tool calls never claims to be reading data.
+ */
+export const CHAT_STAGES = ["understanding", "acting", "composing"] as const;
+export type ChatStage = (typeof CHAT_STAGES)[number];
+
+/** Wording lives with the type, so the client cannot drift from the contract. */
+export const CHAT_STAGE_LABELS: Record<ChatStage, string> = {
+  understanding: "Understanding your question",
+  acting: "Looking up your data",
+  composing: "Writing the answer",
+};
+
 export type ChatStreamEvent =
   /** A chunk of the assistant's prose. Many of these per turn. */
   | { type: "token"; text: string }
+  /** Which phase the turn has reached. Purely informational. */
+  | { type: "status"; stage: ChatStage }
   /** The assistant decided to act. Emitted before the tool runs. */
   | { type: "tool_call"; name: string; arguments: Record<string, unknown> }
   /** How that action went. */

@@ -85,7 +85,20 @@ const envSchema = z
     // --- ai -----------------------------------------------------------------
     AI_PROVIDER: z.enum(["mock", "gemini"]).default("mock"),
     GEMINI_API_KEY: z.string().min(1).optional(),
+    /** Vision model, for reading a photo. Accuracy matters more than speed. */
     AI_MODEL: z.string().default("gemini-3.5-flash"),
+
+    /**
+     * Chat model, chosen for latency instead.
+     *
+     * The two jobs have opposite priorities. Extraction runs once behind a
+     * spinner the user expects to wait on; a chat turn is a conversation, and
+     * an agent loop multiplies whatever the per-call latency is by the number
+     * of tool round trips. Measured on the same "log 2 eggs" request, the
+     * vision-grade model took 13-27 seconds per call and intermittently
+     * returned 503; the lite model answers in about 3.
+     */
+    AI_CHAT_MODEL: z.string().default("gemini-3.1-flash-lite"),
     AI_MAX_IMAGE_MB: z.coerce.number().positive().max(25).default(5),
 
     // --- images (optional; extraction degrades gracefully without them) ------

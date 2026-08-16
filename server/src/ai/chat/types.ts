@@ -1,4 +1,4 @@
-import type { ChatToolCall } from "@healthify/shared";
+import type { ChatStage, ChatToolCall } from "@healthify/shared";
 import type { DispatchContext, ToolResult } from "./dispatcher.js";
 
 /**
@@ -24,6 +24,8 @@ export interface ChatTurnInput {
 export interface ChatTurnCallbacks {
   /** A chunk of prose. Called many times per turn. */
   onToken: (text: string) => void;
+  /** Which phase the turn has reached, so the UI can say what it is waiting on. */
+  onStatus: (stage: ChatStage) => void;
   /** Before a tool runs, so the UI can show the action starting. */
   onToolCall: (name: string, args: Record<string, unknown>) => void;
   /** After it runs. */

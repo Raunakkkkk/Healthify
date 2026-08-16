@@ -30,6 +30,22 @@ const MEASURES: Array<{ key: keyof MacroTotals; label: string; series: SeriesKey
  * genuinely set to nothing, and "0% of a target of 0" is the least wrong
  * reading available.
  */
+/**
+ * Where the percentage axis ends.
+ *
+ * Headroom past the longest bar so a 130% overshoot is not clipped flush to the
+ * frame — but never below 110%, or a range where everything sits under target
+ * puts the 100% rule hard against the right edge.
+ *
+ * Rounded up to a multiple of ten because the domain maximum is drawn as a tick
+ * label. `110 * 1.08` is 118.80000000000001 in binary floating point, and that
+ * is exactly what the axis rendered.
+ */
+export function goalAxisUpperBound(rows: GoalRow[]): number {
+  const withHeadroom = Math.max(110, ...rows.map((row) => row.percent)) * 1.08;
+  return Math.ceil(withHeadroom / 10) * 10;
+}
+
 export function buildGoalRows(actuals: MacroTotals, targets: MacroTotals): GoalRow[] {
   return MEASURES.map((measure) => {
     const actual = actuals[measure.key];

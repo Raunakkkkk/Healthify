@@ -28,7 +28,7 @@ function createProvider(): ChatProvider {
     if (env.GEMINI_API_KEY === undefined) {
       throw new Error("AI_PROVIDER is gemini but GEMINI_API_KEY is unset.");
     }
-    return new GeminiChatProvider(env.GEMINI_API_KEY, env.AI_MODEL);
+    return new GeminiChatProvider(env.GEMINI_API_KEY, env.AI_CHAT_MODEL);
   }
   return new MockChatProvider();
 }

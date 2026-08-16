@@ -14,7 +14,7 @@ import ChartCard from "@/components/charts/ChartCard";
 import ChartEmpty from "@/components/charts/ChartEmpty";
 import { tooltipRenderer } from "@/components/charts/tooltipRenderer";
 import { SERIES, formatPercent, gridProps, xAxisProps } from "@/components/charts/chartTheme";
-import { buildGoalRows, type GoalRow } from "./goalRows";
+import { buildGoalRows, goalAxisUpperBound, type GoalRow } from "./goalRows";
 import type { GoalComparison as GoalComparisonData } from "@/types";
 
 interface Props {
@@ -68,11 +68,7 @@ export default function GoalComparison({ data }: Props) {
   }
 
   const rows = buildGoalRows(data.averages, data.targets);
-
-  // Headroom past the longest bar so a 130% overshoot is not clipped flush to
-  // the frame — but never below 110%, or a range where everything sits under
-  // target puts the 100% rule hard against the right edge.
-  const upper = Math.max(110, ...rows.map((row) => row.percent)) * 1.08;
+  const upper = goalAxisUpperBound(rows);
 
   return (
     <ChartCard
@@ -97,7 +93,11 @@ export default function GoalComparison({ data }: Props) {
             barCategoryGap="24%"
           >
             <CartesianGrid {...gridProps} vertical horizontal={false} />
-            <XAxis type="number" domain={[0, upper]} unit="%" {...xAxisProps} />
+            {/* `tickFormatter` rather than `unit="%"`: the unit prop appends to
+                whatever number recharts hands over, so a tick only has to be
+                fractional once for the label to run away. Formatting the value
+                is the thing that cannot. */}
+            <XAxis type="number" domain={[0, upper]} tickFormatter={formatPercent} {...xAxisProps} />
             <YAxis
               type="category"
               dataKey="label"

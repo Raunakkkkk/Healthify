@@ -100,6 +100,7 @@ export async function runChatTurn(options: ChatTurnOptions): Promise<void> {
       (name, args) => executeTool({ userId, timeZone }, name, args),
       {
         onToken: (text) => emit({ type: "token", text }),
+        onStatus: (stage) => emit({ type: "status", stage }),
         onToolCall: (name, args) => emit({ type: "tool_call", name, arguments: args }),
         onToolResult: (name, ok, summary) => emit({ type: "tool_result", name, ok, summary }),
       },

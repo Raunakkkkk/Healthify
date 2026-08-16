@@ -2,9 +2,16 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import fs from "node:fs";
 
-const projectRoot = path.dirname(fileURLToPath(import.meta.url));
+// If launched from a Windows junction/symlink (e.g. Dropbox Desktop backup),
+// normalize process.cwd() to the real path so Vite and esbuild stay on identical roots.
+const realCwd = fs.realpathSync.native ? fs.realpathSync.native(process.cwd()) : fs.realpathSync(process.cwd());
+if (process.cwd() !== realCwd) {
+  process.chdir(realCwd);
+}
+
+const projectRoot = realCwd;
 
 export default defineConfig({
   plugins: [react()],
@@ -61,14 +68,36 @@ export default defineConfig({
     no second pass to go wrong.
   */
   optimizeDeps: {
-    include: ["@radix-ui/react-progress"],
+    include: [
+      "@radix-ui/react-avatar",
+      "@radix-ui/react-dialog",
+      "@radix-ui/react-dropdown-menu",
+      "@radix-ui/react-label",
+      "@radix-ui/react-popover",
+      "@radix-ui/react-progress",
+      "@radix-ui/react-scroll-area",
+      "@radix-ui/react-select",
+      "@radix-ui/react-separator",
+      "@radix-ui/react-slot",
+      "@radix-ui/react-tabs",
+      "@radix-ui/react-tooltip",
+      "lucide-react",
+      "clsx",
+      "tailwind-merge",
+      "date-fns",
+      "react-hook-form",
+      "react-hot-toast",
+      "react-router-dom",
+      "zustand",
+      "@tanstack/react-query",
+    ],
   },
   server: {
     port: 3000,
-    // Vite silently moves to the next free port otherwise, and the API's
-    // CORS_ORIGINS names 3000 specifically — so a taken port would surface much
-    // later as a failed request rather than here, where the cause is obvious.
     strictPort: true,
+    fs: {
+      strict: false,
+    },
     proxy: {
       // Keeps the browser on one origin in development, so there is no CORS
       // preflight locally. Production points VITE_API_BASE_URL at the real API.

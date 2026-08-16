@@ -22,9 +22,14 @@ interface FieldProps {
   onChange: (value: string) => void;
 }
 
+/*
+  `space-y-1.5` on the wrapper rather than a margin on either element: the label,
+  the input and the error message are one stack, and spacing them from the
+  outside keeps the gap identical whether or not the error is showing.
+*/
 function NumberField({ id, label, unit, icon: Icon, value, error, onChange }: FieldProps) {
   return (
-    <div>
+    <div className="space-y-1.5">
       <Label htmlFor={id} className="flex items-center gap-1.5">
         <Icon className="h-3.5 w-3.5 text-muted-foreground" />
         {label}
@@ -40,7 +45,7 @@ function NumberField({ id, label, unit, icon: Icon, value, error, onChange }: Fi
         aria-invalid={error !== undefined}
       />
       {error !== undefined && (
-        <p className="mt-1 text-xs text-destructive" role="alert">
+        <p className="text-xs text-destructive" role="alert">
           {error}
         </p>
       )}
@@ -67,7 +72,7 @@ export default function GoalFields({ form, errors, onChange }: Props) {
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-4 sm:grid-cols-2">
         <NumberField
           id="dailyCalories"
           label="Daily calories"
@@ -88,7 +93,7 @@ export default function GoalFields({ form, errors, onChange }: Props) {
         />
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-3">
         <NumberField
           id="proteinG"
           label="Protein"
@@ -131,8 +136,8 @@ export default function GoalFields({ form, errors, onChange }: Props) {
         </p>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-1.5">
           <Label htmlFor="startDate">Starts</Label>
           <Input
             id="startDate"
@@ -142,12 +147,12 @@ export default function GoalFields({ form, errors, onChange }: Props) {
             aria-invalid={errors.startDate !== undefined}
           />
           {errors.startDate !== undefined && (
-            <p className="mt-1 text-xs text-destructive" role="alert">
+            <p className="text-xs text-destructive" role="alert">
               {errors.startDate}
             </p>
           )}
         </div>
-        <div>
+        <div className="space-y-1.5">
           <Label htmlFor="endDate">
             Ends <span className="text-xs font-normal text-muted-foreground">(optional)</span>
           </Label>
@@ -159,7 +164,7 @@ export default function GoalFields({ form, errors, onChange }: Props) {
             aria-invalid={errors.endDate !== undefined}
           />
           {errors.endDate !== undefined && (
-            <p className="mt-1 text-xs text-destructive" role="alert">
+            <p className="text-xs text-destructive" role="alert">
               {errors.endDate}
             </p>
           )}

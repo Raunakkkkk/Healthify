@@ -3,7 +3,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Send, Sparkles, X } from "lucide-react";
-import { MAX_CHAT_MESSAGE_LENGTH, type ChatMessageDto } from "@healthify/shared";
+import {
+  CHAT_STAGE_LABELS,
+  MAX_CHAT_MESSAGE_LENGTH,
+  type ChatMessageDto,
+  type ChatStage,
+} from "@healthify/shared";
 import { useChatHistory, useSendMessage } from "@/features/useChat";
 import { describeError } from "@/lib/errors";
 import ToolCallCard from "./ToolCallCard";
@@ -137,15 +142,7 @@ export default function ChatPanel({ open, onClose }: Props) {
             )}
 
             {pending.assistantText === "" ? (
-              <div className="flex gap-1 px-1" aria-label="Assistant is thinking">
-                {[0, 150, 300].map((delay) => (
-                  <span
-                    key={delay}
-                    className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted-foreground/60"
-                    style={{ animationDelay: `${delay}ms` }}
-                  />
-                ))}
-              </div>
+              <StageIndicator stage={pending.stage} />
             ) : (
               <Bubble role="ASSISTANT">{pending.assistantText}</Bubble>
             )}
@@ -176,6 +173,39 @@ export default function ChatPanel({ open, onClose }: Props) {
           <span className="sr-only">Send</span>
         </Button>
       </form>
+    </div>
+  );
+}
+
+/**
+ * What the turn is doing, while it is doing it.
+ *
+ * The bouncing dots this replaces were honest about *something* happening and
+ * silent about what, which is the difference between a wait that feels
+ * purposeful and one that feels hung — and a model call answering "log 2 eggs"
+ * can take several seconds before a single token exists.
+ *
+ * The dots stay alongside the words: they carry the "still working" signal
+ * without the reader having to re-read the label to check it changed.
+ */
+function StageIndicator({ stage }: { stage: ChatStage | null }) {
+  const label = stage === null ? "Thinking" : CHAT_STAGE_LABELS[stage];
+
+  return (
+    <div className="flex items-center gap-2 px-1">
+      <div className="flex gap-1" aria-hidden>
+        {[0, 150, 300].map((delay) => (
+          <span
+            key={delay}
+            className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted-foreground/60"
+            style={{ animationDelay: `${delay}ms` }}
+          />
+        ))}
+      </div>
+      {/* The live region wrapping this announces changes on its own, so the
+          label needs no role of its own — and must not claim one, or the same
+          text is read twice. */}
+      <span className="text-xs text-muted-foreground">{label}…</span>
     </div>
   );
 }

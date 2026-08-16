@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildGoalRows } from "./goalRows";
+import { buildGoalRows, goalAxisUpperBound } from "./goalRows";
 import type { MacroTotals } from "@/types";
 
 const actuals: MacroTotals = { calories: 2100, proteinG: 120, carbsG: 250, fatG: 70 };
@@ -47,5 +47,32 @@ describe("buildGoalRows", () => {
 
     expect(rows[0]?.format(2100)).toContain("kcal");
     expect(rows[1]?.format(120)).toContain("g");
+  });
+});
+
+describe("goalAxisUpperBound", () => {
+  it("is a round number, because it is drawn as a tick label", () => {
+    // The reported bug: the floor of 110 times the 1.08 headroom is
+    // 118.80000000000001 in binary floating point, and the axis printed every
+    // one of those digits.
+    const bound = goalAxisUpperBound(buildGoalRows(actuals, targets));
+
+    expect(bound).toBe(120);
+    expect(String(bound)).not.toMatch(/\./);
+  });
+
+  it("never rounds down past the longest bar", () => {
+    // Rounding is for the label; clipping a bar would be a worse bug than the
+    // one being fixed.
+    const rows = buildGoalRows({ ...actuals, calories: 4000 }, targets);
+    const longest = Math.max(...rows.map((row) => row.percent));
+
+    expect(goalAxisUpperBound(rows)).toBeGreaterThan(longest);
+  });
+
+  it("keeps headroom past the target rule when everything is under target", () => {
+    const rows = buildGoalRows({ calories: 100, proteinG: 5, carbsG: 5, fatG: 2 }, targets);
+
+    expect(goalAxisUpperBound(rows)).toBeGreaterThan(100);
   });
 });

@@ -49,9 +49,15 @@ export class MockChatProvider implements ChatProvider {
     callbacks: ChatTurnCallbacks,
   ): Promise<ChatTurnResult> {
     const calls: ChatToolCall[] = [];
+
+    // The same stages Gemini reports, for the same reason the mock exists at
+    // all: a UI built against the offline provider must behave identically
+    // when the real one is switched on.
+    callbacks.onStatus("understanding");
     const intent = classify(input.message);
 
     const content = (await intent.run(input, execute, callbacks, calls)) + NOTE;
+    callbacks.onStatus("composing");
     callbacks.onToken(content);
 
     return { content, toolCalls: calls };
@@ -66,6 +72,7 @@ async function call(
   name: string,
   args: Record<string, unknown>,
 ): Promise<{ ok: boolean; data: unknown; summary: string }> {
+  callbacks.onStatus("acting");
   callbacks.onToolCall(name, args);
   const result = await execute(name, args);
   callbacks.onToolResult(name, result.ok, result.summary);

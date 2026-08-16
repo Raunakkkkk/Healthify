@@ -1,4 +1,10 @@
-import { GoogleGenAI, type Content, type FunctionCall, type Part } from "@google/genai";
+import {
+  GoogleGenAI,
+  type Content,
+  type FunctionCall,
+  type GenerateContentConfig,
+  type Part,
+} from "@google/genai";
 import type { ChatToolCall } from "@healthify/shared";
 import { logger } from "../../config/logger.js";
 import { todayIn } from "../../lib/requestTime.js";
@@ -79,6 +85,21 @@ export class GeminiChatProvider implements ChatProvider {
         },
       ],
       temperature: 0.3,
+      /*
+        Thinking off.
+
+        It earns its cost when one call has to reason its way to an answer.
+        Here the reasoning is the loop: the model picks a tool, the tool
+        returns facts, and the model reports them. Left on it spent a few
+        hundred tokens deliberating before each of those steps — tokens the
+        user waits through and never sees.
+
+        Measured end-to-end the difference was inside the noise: this API
+        varies by more than a factor of two between identical calls, so the
+        honest claim is fewer tokens and one less thing to wait on, not a
+        number.
+      */
+      thinkingConfig: { thinkingBudget: 0 },
       abortSignal: controller.signal,
     };
 
@@ -86,29 +107,25 @@ export class GeminiChatProvider implements ChatProvider {
       for (let iteration = 0; iteration < MAX_ITERATIONS; iteration += 1) {
         const isFinalIteration = iteration === MAX_ITERATIONS - 1;
 
-        const response = await this.client.models.generateContent({
-          model: this.model,
-          contents,
-          config,
-        });
+        // `composing` from the second iteration on: the first call is the model
+        // reading the question, every later one is it writing an answer around
+        // results it already has.
+        callbacks.onStatus(iteration === 0 ? "understanding" : "composing");
 
-        const calls = response.functionCalls ?? [];
+        const { text, calls, modelParts } = await this.stream(contents, config, callbacks);
 
         if (calls.length === 0) {
-          const text = response.text ?? "";
-          // Streamed as one chunk. A token-by-token stream would need the
-          // streaming endpoint interleaved with tool calls, which buys a
-          // cosmetic improvement for a large amount of state; the tool-call
-          // events already give the user progress to watch.
-          if (text !== "") callbacks.onToken(text);
           return { content: text, toolCalls };
         }
 
-        // Record the model's turn before the results, or the transcript sent
-        // back on the next iteration would not explain where they came from.
+        callbacks.onStatus("acting");
+
+        // Record the model's turn (preserving thought signatures/parts) before
+        // the results, or the transcript sent back on the next iteration would
+        // not explain where they came from.
         contents.push({
           role: "model",
-          parts: calls.map((call) => ({ functionCall: call })),
+          parts: modelParts.length > 0 ? modelParts : calls.map((call) => ({ functionCall: call })),
         });
 
         const responseParts: Part[] = [];
@@ -132,15 +149,9 @@ export class GeminiChatProvider implements ChatProvider {
             ],
           });
 
-          const final = await this.client.models.generateContent({
-            model: this.model,
-            contents,
-            config: { ...config, tools: [] },
-          });
-
-          const text = final.text ?? "";
-          if (text !== "") callbacks.onToken(text);
-          return { content: text, toolCalls };
+          callbacks.onStatus("composing");
+          const final = await this.stream(contents, { ...config, tools: [] }, callbacks);
+          return { content: final.text, toolCalls };
         }
       }
 
@@ -149,6 +160,59 @@ export class GeminiChatProvider implements ChatProvider {
     } finally {
       clearTimeout(timer);
     }
+  }
+
+  /**
+   * One model call, consumed as a stream.
+   *
+   * Streaming rather than `generateContent` so prose reaches the user as it is
+   * written instead of arriving whole after several seconds. The saving is real
+   * but bounded: a call that ends in a tool request emits nothing until the
+   * model has decided, so the status events — not this — are what cover the
+   * first wait.
+   *
+   * Parts are accumulated across chunks rather than taken from the last one.
+   * The `thoughtSignature` that Gemini attaches to a function call arrives on
+   * the chunk that carries the call, and dropping it degrades multi-step tool
+   * use in ways that show up as the model repeating work it already did.
+   */
+  private async stream(
+    contents: Content[],
+    config: GenerateContentConfig,
+    callbacks: ChatTurnCallbacks,
+  ): Promise<{ text: string; calls: FunctionCall[]; modelParts: Part[] }> {
+    const stream = await this.client.models.generateContentStream({
+      model: this.model,
+      contents,
+      config,
+    });
+
+    let text = "";
+    const calls: FunctionCall[] = [];
+    const modelParts: Part[] = [];
+
+    for await (const chunk of stream) {
+      for (const part of chunk.candidates?.[0]?.content?.parts ?? []) {
+        modelParts.push(part);
+      }
+
+      for (const call of chunk.functionCalls ?? []) {
+        calls.push(call);
+      }
+
+      // `chunk.text` warns and returns only the text parts when a chunk also
+      // carries a function call, so it is read only when there is no call to
+      // be confused with.
+      if ((chunk.functionCalls ?? []).length === 0) {
+        const piece = chunk.text ?? "";
+        if (piece !== "") {
+          text += piece;
+          callbacks.onToken(piece);
+        }
+      }
+    }
+
+    return { text, calls, modelParts };
   }
 
   private async runOne(

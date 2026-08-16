@@ -23,7 +23,7 @@ import type { NutritionVisionProvider } from "./types.js";
  * validation succeed more often.
  */
 
-const REQUEST_TIMEOUT_MS = 30_000;
+const REQUEST_TIMEOUT_MS = 60_000;
 
 /**
  * Gemini's response schema. `snake_case` because that is what the prompt uses

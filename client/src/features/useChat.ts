@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ChatMessageDto, ChatToolCall } from "@healthify/shared";
+import type { ChatMessageDto, ChatStage, ChatToolCall } from "@healthify/shared";
 import { chatApi, streamChat } from "@/api/chat";
 import { queryKeys } from "./queryKeys";
 import { describeError } from "@/lib/errors";
@@ -28,6 +28,8 @@ export interface PendingTurn {
   userMessage: string;
   assistantText: string;
   toolCalls: ChatToolCall[];
+  /** What the server says it is doing, until the first token replaces it. */
+  stage: ChatStage | null;
 }
 
 export function useSendMessage() {
@@ -43,7 +45,14 @@ export function useSendMessage() {
       abortRef.current = controller;
 
       setError(null);
-      setPending({ userMessage: message, assistantText: "", toolCalls: [] });
+      // Seeded with the first stage rather than null, so the panel says
+      // something in the gap before the server's own first event arrives.
+      setPending({
+        userMessage: message,
+        assistantText: "",
+        toolCalls: [],
+        stage: "understanding",
+      });
 
       // Set when the model acts, so tool effects are only flushed if something
       // actually changed — a pure question should not invalidate the dashboard.
@@ -55,11 +64,17 @@ export function useSendMessage() {
           (event) => {
             switch (event.type) {
               case "token":
+                // Prose replaces the stage line: once there are words on
+                // screen, "writing the answer" is redundant with the answer.
                 setPending((prev) =>
                   prev === null
                     ? prev
-                    : { ...prev, assistantText: prev.assistantText + event.text },
+                    : { ...prev, assistantText: prev.assistantText + event.text, stage: null },
                 );
+                break;
+
+              case "status":
+                setPending((prev) => (prev === null ? prev : { ...prev, stage: event.stage }));
                 break;
 
               case "tool_call":
