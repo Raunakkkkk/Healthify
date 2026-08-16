@@ -142,7 +142,7 @@ stops the server with a message naming the variable. Annotated in
 | `APP_TIMEZONE` | no | `Asia/Kolkata` | Where a calendar day starts when a request omits `tz` |
 | `AI_PROVIDER` | no | `mock` | `mock` \| `gemini` |
 | `GEMINI_API_KEY` | if `gemini` | — | Google AI Studio key |
-| `AI_MODEL` | no | `gemini-2.5-flash` | Model for extraction and chat |
+| `AI_MODEL` | no | `gemini-3.5-flash` | Model for extraction and chat |
 | `AI_MAX_IMAGE_MB` | no | `5` | Upload size cap |
 | `CLOUDINARY_*` | no | — | Image storage; extraction works without it |
 | `LOG_LEVEL` / `LOG_PRETTY` | no | `info` / `false` | Logging |

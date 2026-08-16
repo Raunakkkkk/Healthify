@@ -85,7 +85,7 @@ const envSchema = z
     // --- ai -----------------------------------------------------------------
     AI_PROVIDER: z.enum(["mock", "gemini"]).default("mock"),
     GEMINI_API_KEY: z.string().min(1).optional(),
-    AI_MODEL: z.string().default("gemini-2.5-flash"),
+    AI_MODEL: z.string().default("gemini-3.5-flash"),
     AI_MAX_IMAGE_MB: z.coerce.number().positive().max(25).default(5),
 
     // --- images (optional; extraction degrades gracefully without them) ------

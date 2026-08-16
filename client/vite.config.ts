@@ -49,6 +49,20 @@ export default defineConfig({
     // the warning stays meaningful for chunks that are genuinely a problem.
     chunkSizeWarningLimit: 700,
   },
+  /*
+    `progress.tsx` is only reached through a lazily-loaded route, so Vite's
+    startup scan does not see this import and discovers it later, on the first
+    navigation that renders a progress bar. Discovery re-runs the optimizer and
+    then forces a full page reload mid-session, and on Windows that second pass
+    has been crashing the dev server outright (`Cannot read properties of
+    undefined (reading 'imports')`).
+
+    Naming it here puts it in the first pass with everything else, so there is
+    no second pass to go wrong.
+  */
+  optimizeDeps: {
+    include: ["@radix-ui/react-progress"],
+  },
   server: {
     port: 3000,
     // Vite silently moves to the next free port otherwise, and the API's
