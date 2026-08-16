@@ -4,6 +4,8 @@ A personal calorie and nutrition tracker. Log meals, set goals, see macro and
 micronutrient trends, extract nutrition from a photo of a plate or a nutrition
 label, and do all of it through a conversational assistant.
 
+**[▶ Watch the demo](https://drive.google.com/file/d/1lneku3Oq9a924MAWisJPrOqlFAzJQ0Sg/view?usp=sharing)**
+
 **Everything runs with no API keys.** Both AI features default to offline
 providers, so the whole application — including image extraction and chat — works
 from a clean clone with nothing to sign up for.
