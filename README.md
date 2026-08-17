@@ -31,8 +31,6 @@ from a clean clone with nothing to sign up for.
 | **AI chat** *(bonus)* | Log meals and ask about intake in plain language |
 | **Multi-user** *(bonus)* | JWT signup and login; every record is scoped to its owner |
 
-Two of the three bonus features are built. Bulk PDF import was left out of scope.
-
 ---
 
 ## Architecture
