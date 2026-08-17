@@ -4,7 +4,14 @@ A personal calorie and nutrition tracker. Log meals, set goals, see macro and
 micronutrient trends, extract nutrition from a photo of a plate or a nutrition
 label, and do all of it through a conversational assistant.
 
-**[▶ Watch the demo](https://drive.google.com/file/d/1lneku3Oq9a924MAWisJPrOqlFAzJQ0Sg/view?usp=sharing)**
+**[Live app](https://healthify-raunak.vercel.app)** · **[▶ Watch the demo](https://drive.google.com/file/d/1lneku3Oq9a924MAWisJPrOqlFAzJQ0Sg/view?usp=sharing)**
+
+Sign in with **demo@healthify.app** / **demo1234** — the account comes with two
+weeks of meals and two goals, so the reports have real shape immediately.
+
+> The API is on a free Render instance, which sleeps after 15 minutes of
+> inactivity. The first request wakes it and can take up to a minute; everything
+> after that is normal speed.
 
 **Everything runs with no API keys.** Both AI features default to offline
 providers, so the whole application — including image extraction and chat — works
