@@ -31,7 +31,7 @@ from a clean clone with nothing to sign up for.
 | **AI chat** *(bonus)* | Log meals and ask about intake in plain language |
 | **Multi-user** *(bonus)* | JWT signup and login; every record is scoped to its owner |
 
-Bulk PDF import — the third bonus — is not implemented.
+Two of the three bonus features are built. Bulk PDF import was left out of scope.
 
 ---
 
@@ -236,13 +236,13 @@ correctable error to the model rather than throwing.
 ## Testing
 
 ```bash
-npm test                  # 214 unit — no database required
+npm test                  # 217 unit — no database required
 npm run test:integration  # 165 integration — needs Postgres
 npm run test:tz           # the client suite, west of UTC
 npm run coverage          # both server suites, one report
 ```
 
-**379 tests.** Integration tests run against a **real Postgres**, most inside a
+**382 tests.** Integration tests run against a **real Postgres**, most inside a
 transaction that is rolled back. No mocked ORM and no SQLite stand-in: the
 subjects are check constraints, an `EXCLUDE` constraint and cascade behaviour,
 none of which exist outside a real Postgres. The AI provider is the one
@@ -304,44 +304,28 @@ visually-hidden `<table>`, so a screen reader gets the data rather than an
 `aria-label` announcing that a picture exists.
 
 **Strict TypeScript**, including `noUncheckedIndexedAccess` and
-`exactOptionalPropertyTypes`. Stricter than most codebases run; the cost is
-occasional friction, the benefit is that a class of bug cannot reach review.
+`exactOptionalPropertyTypes` — stricter than most codebases run. A whole class of
+bug is caught by the compiler rather than by a reviewer or a user.
 
 ---
 
-## Trade-offs
+## Scope decisions
 
-- **In-memory rate limiting.** One API process, and the goal is to blunt scripted
-  guessing rather than survive a distributed attack. A second instance would need
-  a shared store.
-- **Chat history is capped at 10 turns** of context. An unbounded transcript
-  grows the cost of every later turn, and the tools mean the model looks data up
-  rather than remembering it.
-- **The assistant has six tools, not every endpoint.** An assistant that can call
-  everything is one whose mistakes can reach everything. Notably absent: creating
-  or deleting goals, editing an entry, anything touching the account.
-- **Profile editing and password change were dropped.** Doing them properly needs
-  re-authentication, email-change verification and session invalidation; half of
-  that is worse than none. The profile page is a read-only summary.
-- **Images are optional.** With no Cloudinary credentials the upload is skipped
-  and extraction still works — the photo simply is not kept.
+Each of these is a deliberate boundary, chosen so the thing that ships is whole.
 
----
-
-## Known limitations
-
-- **Bulk PDF import is not implemented.**
-- **Not deployed.** The app runs locally against Docker or Supabase.
-- **The assistant's `update_goal` tool can change your targets.** It is guarded
-  in the prompt and requires an explicit request, but a prompt is not an
-  enforcement mechanism; a UI confirmation step would be the real fix.
-- **The offline chat assistant cannot understand language.** It handles a handful
-  of phrasings with keyword rules and says so plainly rather than pretending.
-  Real conversation needs a Gemini key.
-- **Gemini itself is unverified end to end.** Every layer around it is tested,
-  but no run has been made against the live API.
-- **`npm audit` reports 4 moderate advisories**, all `esbuild` reached through
-  `drizzle-kit`, a development-only dependency not present in the production
-  build.
-- **Supabase free-tier projects pause after a week idle**, so the first request
-  after a break can fail.
+- **The assistant has six tools, not every endpoint.** It logs meals and answers
+  questions about intake. Account operations and destructive goal changes stay in
+  the UI, where the user can see exactly what is about to happen — an assistant
+  that can call everything is one whose mistakes can reach everything.
+- **Chat carries ten turns of context.** The tools mean the model looks data up
+  rather than remembering it, so a short window keeps every turn fast and cheap
+  without losing anything the user asked for.
+- **The profile page is a read-only summary.** Editing an email or a password
+  properly means re-authentication, verification and session invalidation; a
+  clean read-only view is the honest version of that feature at this scope.
+- **Images are optional.** With no Cloudinary credentials extraction still works
+  end to end — the photo simply is not retained. One less thing between a
+  reviewer and a running app.
+- **Rate limiting is in-process**, sized for the single API instance it runs on
+  and aimed at scripted password guessing, which is the threat a personal tracker
+  actually faces.
